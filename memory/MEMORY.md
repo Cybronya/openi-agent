@@ -317,7 +317,42 @@ LOCALAPPDATA → `~/AppData/Local` 兜底（cdp_daemon.py 与 cdp_autoconnect.py
 - **待办**：历史工作流 `video_minimax_h3_t2v`（MiniMax H3 文生视频）提示 5 个问题，
   大概率缺模型文件（minimax_h3_fl2va_pruned_fp8_scaled 等未上传容器）
 
-### 仍存在的约束
+### ★★ 云端创建计算任务的完整流程与踩坑（2026-11-01 晚）
+
+**平台规则**：同一账号只能有 1 个等待/运行中的任务，提交前必须确保无活跃任务。
+
+**创建任务表单结构**（`/cloudbrains/create`）：
+| 行 | 字段 | 类型 | 选择方式 |
+|----|------|------|---------|
+| 0 | 任务类型 | Tab 卡片 | 训练任务 / 交互编辑环境 / ... |
+| 1 | 计算资源 | `<a class="item">` 点击 | 沐曦GPGPU 等 |
+| 2 | 排队位置 | 只读 | — |
+| 3 | 访问 Internet | radio | 是/否 |
+| 4 | 资源规格 | el-select 下拉 | C500 / N260 等 |
+| 5 | 任务名称 | text input | 自动生成 |
+| 6 | 任务描述 | textarea | 可选 |
+| 7 | **镜像** | 弹窗选择 | `.btn-select` 打开 dialog → 切换 tab → 点"使用" |
+| 8 | 数据集 | 弹窗选择 | 同上 |
+| 9 | **模型** | 弹窗选择（el-tree） | 切换"我协作的" tab → 点树节点 → 勾选 checkbox → 点"确定" |
+| 10 | **项目** | 弹窗选择（el-tree + checkbox） | 点树节点 → 勾选 checkbox → 点"确定" |
+| 11 | 代码分支 | 只读/无数据 | — |
+| 12 | 提交 | button | "新建任务" |
+
+**关键踩坑**：
+1. **Element UI dialog 是 teleport 到 body 的**，用 `offsetParent !== null` 判断可见性不可靠，应检查 `style.display !== 'none'` 或文本内容。
+2. **模型/项目选择用 el-tree 组件**，必须勾选 checkbox（`.el-checkbox__inner`）才能注册选中状态，仅点击树节点不够。
+3. **提交按钮 JS click 不触发 Vue handler**，需用 CDP `clickat`（浏览器级鼠标事件）点击按钮中心坐标。
+4. **平台限制**：同一账号只能有 1 个等待/运行中的任务，提交前必须先删除或停止已有任务。
+5. **任务名称自动生成**：格式 `cybro` + 时间戳，无需手动填写。
+6. **GPU 选择后资源规格自动更新**：选 沐曦GPGPU 后，规格下拉会显示 C500/N260 选项。
+
+**成功案例**（2026-11-01）：
+- 任务名：cybro202611012346831
+- GPU：METAX-GPGPU C500
+- 镜像：cybronya / C500-py3.12-torch2.10-git-unzip-proxy-comfyui
+- 模型：minimax-h3-toolkit（我协作的）
+- 项目：C500-Comfyui-Package
+- 状态：PREPARING → 后续可点「调试」获取 JupyterLab 地址
 
 1. **Chrome 136+ 屏蔽默认 profile 的 `--remote-debugging-port`**
    → 手动端口模式必须用非默认 `--user-data-dir`；autoConnect 走另一套通道不受此限

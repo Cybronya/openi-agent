@@ -22,6 +22,13 @@ python cli/openi.py web shot out.png             # 截图
 python cli/openi.py cloud "cd /tmp/code && ls"  # 执行 shell
 python cli/openi.py cloud-read C500-Comfyui-Package/AGENTS.md
 
+# 平台 UI 动作（结构化回传，单次约 1-2k token）
+python tools/cloud/actions.py tasks              # 任务列表
+python tools/cloud/actions.py form               # 创建表单当前值
+python tools/cloud/actions.py pick --row 选择模型 --tab 我协作的 --target minimax-h3-toolkit
+python tools/cloud/actions.py submit             # 提交（真实鼠标事件）
+python tools/cloud/actions.py debug              # 点「调试」进容器
+
 # 本地 → 云端同步
 python cli/openi.py sync --dry-run               # 只看差异
 python cli/openi.py sync --upload --install      # 上传并安装
@@ -42,6 +49,8 @@ python cli/openi.py sync --upload --install      # 上传并安装
 │   │   ├── nb_exec.py             笔记本代码执行
 │   │   └── watch_status.py        状态轮询
 │   └── cloud/                云端容器
+│       ├── actions.py         ★ 平台高层动作库（读表单/弹窗选择/真实点击）
+│       ├── platform_api.py       平台 API（查/停/建任务）
 │       ├── cloud_shell.py        内核 WebSocket 执行 shell
 │       ├── sync_wheels.py        本地→云端 wheel 同步
 │       └── cloud_exec.py         笔记本 UI 方式执行（备用）

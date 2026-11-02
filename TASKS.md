@@ -31,6 +31,8 @@ F:\openi\
 │   │   ├── watch_status.py        状态轮询
 │   │   └── cdp_multitab.py        多标签示例
 │   └── cloud\                云端容器
+│       ├── actions.py            ★ 平台高层动作库（读表单/弹窗选择/真实点击提交）
+│       ├── platform_api.py       平台 API（查/停/建任务）
 │       ├── cloud_shell.py        ★ 内核 WebSocket 执行 shell
 │       ├── sync_wheels.py        ★ 本地→云端 wheel 同步
 │       └── cloud_exec.py         笔记本 UI 方式执行（备用）
@@ -72,6 +74,38 @@ F:\openi\
 
 **数据面已并入本仓库**（2026-11-01 晚）：`C500-Comfyui-Package/` 嵌套独立 git，
 原目录已删除；主仓库已推 https://github.com/Cybronya/openi-agent（c1edd90）。
+
+---
+
+## 工具精炼（2026-11-02）✅
+
+11-01 晚的建任务流程靠 100+ 个一次性探针脚本（`js_click_*` / `select_*` / `do_clickat_*`）
+硬试出来，散落根目录 165 个 + `tools/cloud` 42 个。已收敛为：
+
+**`tools/cloud/actions.py`** —— 8 个参数化动作，覆盖原来全部探针能力：
+
+| 动作 | 作用 |
+|------|------|
+| `tasks` | 读任务列表（id/名称/状态/资源） |
+| `form` | 读创建表单每行当前值 |
+| `pick --row --tab --target` | el-tree 弹窗选模型/项目/数据集（自动勾 checkbox + 真实点击确定） |
+| `image --tab --target` | 选镜像（点「使用」） |
+| `click --text` | 按文本点击（真实鼠标事件） |
+| `submit` / `debug` | 提交表单 / 点「调试」进容器 |
+| `pages` | 列标签页 |
+
+**关键坑位已内化**（不必再试）：
+1. el-dialog teleport 到 body → 用 `style.display !== 'none'` 判可见，不用 `offsetParent`
+2. el-tree 必须勾 `.el-checkbox__inner` 才注册选中，只点节点无效
+3. 确定/提交按钮 JS `.click()` 不触发 Vue → 取 `getBoundingClientRect()` 中心后走 CDP `clickat`
+4. 一次 eval 串全流程会超时 → 拆 setup + clickat 两阶段
+
+**清理结果**：根目录 165 个残留 + `tools/cloud` 42 个未跟踪脚本归档到 `.trash/2026-11-02/`；
+65 个已跟踪探针 + 2 个未引用 DOM dump 走 `git rm`（历史可恢复）。
+保留 5 个有文档引用的：`js_comfy_start` / `js_create_kernel2` / `js_nb_run` / `js_nb_read` / `js_toolbar_probe`。
+
+**token 影响**：单次读页面从「全页 HTML 50 万 token（不可行）」降到「结构化摘要 1.5-2k」，
+且不再有试错循环（一次失败重试约 5-10k）。
 
 ---
 

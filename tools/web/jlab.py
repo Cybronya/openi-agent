@@ -6,6 +6,10 @@
 用法: python jlab.py <js文件> [match串]
 """
 import json, subprocess, sys, os
+import io
+if sys.platform == 'win32':
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace', line_buffering=True)
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace', line_buffering=True)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DAEMON = os.path.join(HERE, 'cdp_daemon.py')
@@ -19,7 +23,8 @@ def send(req):
     """
     payload = json.dumps(req, ensure_ascii=False)
     out = subprocess.run([sys.executable, DAEMON, '--client', '-'],
-                         input=payload, capture_output=True, text=True, timeout=900)
+                         input=payload, capture_output=True, text=True, timeout=900,
+                         encoding='utf-8', errors='replace')
     try:
         return json.loads(out.stdout.strip())
     except Exception:

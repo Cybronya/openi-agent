@@ -36,6 +36,12 @@ Chrome 的 autoConnect 端点有两个约束：
 """
 import asyncio, json, sys, os, base64, socket, argparse
 
+# 强制 stdout/stderr 用 UTF-8（Windows 控制台默认 gbk，中文会乱码/报错）
+if sys.platform == 'win32':
+    import io
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace', line_buffering=True)
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace', line_buffering=True)
+
 DEFAULT_PORT = 8765
 
 
@@ -356,7 +362,7 @@ async def serve_main(port):
                 out = await sess.dispatch(req)
         except Exception as e:
             out = {"ok": False, "error": f"{type(e).__name__}: {e}"}
-        data = json.dumps(out, ensure_ascii=False).encode('utf-8')
+        data = json.dumps(out).encode('utf-8')
         try:
             writer.write(len(data).to_bytes(8, 'big'))
             writer.write(data)
@@ -378,7 +384,10 @@ def client_main(port, payload):
     """
     try:
         if payload == '-':
-            payload = sys.stdin.read().strip()
+            try:
+                payload = sys.stdin.buffer.read().decode('utf-8').strip()
+            except Exception:
+                payload = sys.stdin.read().strip()
         if not payload:
             payload = '{"cmd":"pages"}'
         data = payload.encode('utf-8')
@@ -404,10 +413,15 @@ def client_main(port, payload):
                 break
             buf += c
         s.close()
-        print(buf.decode('utf-8', 'ignore').strip())
+        try:
+            print(buf.decode('utf-8', 'replace').strip())
+        except Exception:
+            print(repr(buf))
     except Exception as e:
-        print(json.dumps({"ok": False,
-                          "error": f"无法连接守护进程(端口{port}): {e}"}, ensure_ascii=False))
+        try:
+            print(json.dumps({"ok": False, "error": f"无法连接守护进程(端口{port}): {e}"}, ensure_ascii=True))
+        except Exception:
+            print('{"ok": false, "error": "client error"}')
 
 
 if __name__ == "__main__":

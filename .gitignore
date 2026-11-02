@@ -7,6 +7,9 @@ __pycache__/
 _tmp/
 _tmp_*
 
+# 探针归档区（一次性调试脚本，人工复核后可直接删）
+/.trash/
+
 # 大文件（截图证据体积大，可按需保留）
 # docs/screenshots/*.png
 

@@ -41,11 +41,12 @@ def c(text, color):
     return f'{color}{text}{RESET}'
 
 
-def run(cmd, timeout=200, cwd=None):
+def run(cmd, timeout=200, cwd=None, encoding='utf-8', errors='replace'):
     """执行子进程，返回 (ok, stdout, stderr)。"""
     try:
         p = subprocess.run(cmd, capture_output=True, text=True,
-                           timeout=timeout, cwd=cwd, shell=isinstance(cmd, str))
+                           timeout=timeout, cwd=cwd, shell=isinstance(cmd, str),
+                           encoding=encoding, errors=errors)
         return p.returncode == 0, p.stdout, p.stderr
     except subprocess.TimeoutExpired:
         return False, '', 'TIMEOUT'
@@ -94,7 +95,8 @@ def daemon(req):
     """向守护进程发命令。"""
     py = sys.executable
     ok, out, err = run([py, os.path.join(TOOLS_WEB, 'cdp_daemon.py'),
-                         '--client', json.dumps(req, ensure_ascii=False)], timeout=240)
+                        '--client', json.dumps(req, ensure_ascii=False)], timeout=240,
+                       encoding='utf-8', errors='replace')
     if not ok:
         return {'ok': False, 'error': (out + err)[:300]}
     try:
