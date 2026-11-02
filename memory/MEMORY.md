@@ -15,6 +15,29 @@
   （9 节：全链路 / 槽位清理 / 创建表单真实路径 / debug_url / 内核通道 /
   安装验证 / **16 条坑位速查** / 命令速查 / 执行序列）。做部署类需求先读它。
 
+## ★★★ 操作平台 UI 只用 actions.py（2026-11-02 定稿）
+
+**不要再用 `js_click_*` / `select_*` / `do_clickat_*` 这类一次性探针。**
+11-01 晚 100+ 个探针已收敛为 `tools/cloud/actions.py`（8 个参数化动作）：
+
+```bash
+python tools/cloud/actions.py tasks          # 读任务列表
+python tools/cloud/actions.py form           # 读创建表单当前值
+python tools/cloud/actions.py pick --row 选择模型 --tab 我协作的 --target minimax-h3-toolkit
+python tools/cloud/actions.py image --tab 我的镜像 --target comfyui
+python tools/cloud/actions.py click --text 调试
+python tools/cloud/actions.py submit         # 提交（真实鼠标事件）
+python tools/cloud/actions.py debug          # 点调试进容器
+```
+
+内化的 4 个坑位：dialog 用 `style.display` 判可见 / el-tree 必须勾 checkbox /
+确定按钮必须 `clickat` / 全流程拆两阶段 eval。
+
+**token 成本事实**（回答"是不是把整页看一遍"）：
+整页 DOM 1,801,498 字符 ≈ 50 万 token，**物理上装不进上下文**；
+`read` 结构化摘要 5,026 字符 ≈ 1.8k token，**压缩比 358:1**。
+贵的是试错循环（一次失败 5-10k），不是读页面。
+
 ## 项目：openi.pcl.ac.cn 网页操作能力
 
 ### ★★★ 首选方案：常驻守护进程（2026-11-01 00:10 落地，零弹窗）
