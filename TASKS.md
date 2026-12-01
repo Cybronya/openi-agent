@@ -57,6 +57,24 @@ F:\openi\
 
 ---
 
+## 当前线上状态（2026-12-01 核对，以本节为准）
+
+| 项 | 值 |
+|----|-----|
+| 账号 | `cybronya`（id 190540），内置浏览器会话（关标签重开仍登录） |
+| 计算任务 | 仅 1 条：`cybro202611012346831`，调试任务，**当前实例 951682 RUNNING**（C2Net / METAX-GPGPU C500，2026-12-01 21:42 起）；由 951567 点「再次调试」重启而来 |
+| 上一实例 | 951567 STOPPED（运行 01:01:01，19:18 起）；950726 已于 2026-12-01 约 04:07 STOPPED；950712 / 920100 均为历史 ID |
+| ComfyUI 版本 | **0.47.0**（upstream commit `3b917711`，2026-11-30），本地仓库与云端容器均已同步，8 个新依赖 wheel 已装、启动验证通过 |
+| 排队情况 | 2026-12-01 18:28 提交的 951524 卡了 50 分钟（`[FailedScheduling] all nodes are unavailable: 26 node(s) resource fit failed`），停止后 19:18 重排为 951567，排队第 2 位，约 20:09 转为 RUNNING |
+| 网络 | 非全局限速，GitHub 被针对性限速（直连 clone 0.017 MB/s）；**clone 走 `https://gh-proxy.com/https://github.com/…` 实测 19.6 MB/s**，详见 `docs/CLOUD_NETWORK_REPORT.md` |
+| 积分 | 余额 1174.60，资源规格 M 2.00 积分/时（约 587 小时） |
+| 资源 | 无长期占用的 GPU 实例；任务按需启停 |
+| 操作通道 | **内置浏览器接管**（`preview_*`），见 `memory/MEMORY.md`「内置浏览器接管通道」一节 |
+
+> ⚠️ 内置浏览器通道**仅本 agent 验证过**，未在其他 agent 上测试；其他 agent 仍走 `tools/web/cdp_daemon.py`。
+
+---
+
 ## 进度总览
 
 **完成度：6 / 6 阶段**（100%）｜主线闭环已端到端跑通并留档
@@ -206,12 +224,34 @@ $ bash scripts/install_offline.sh packages/batch2 plans/to-download-batch2.txt
 > 新发现的待办写在这里，按优先级排列。
 
 ### P1 — 重要
+- [ ] **容器默认 pip 配置坏了**（2026-11-30 测出）：`install.trusted-host` 值里带字面引号，
+      导致唯一索引 `http://mirrors.aliyun.com/pypi/simple` 被 pip 忽略 —— **任何不带 `-i` 的安装都失败**。
+      修：`pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple`。
+      另：容器内**没有 curl/wget**，脚本用 python `urllib`。
+      完整网速数据见 `docs/CLOUD_NETWORK_REPORT.md`（GitHub 0.67 Mbps / PyPI 0.35 / 清华 34.5 / 阿里 8.4）。
+- [x] ~~**ComfyUI 0.47.0 的 5 个依赖缺口**~~ **已完成（2026-12-01）**：8 包下载入 `packages/comfyui/`、pin 更新至 29 包、
+      云端 `install_offline.sh` 装好 9 包（含 comfy-aimdo 0.6.0），0.47.0 启动 HTTP 200 验证通过。
+      原始实测对比（供回溯）：
+      | 包 | 0.47.0 要求 | 云端实装 | 仓库 `packages/` 现有 |
+      |---|---|---|---|
+      | comfyui-frontend-package | 1.59.15 | 1.53.6 | 1.57.1 |
+      | comfyui-workflow-templates | 0.11.123 | 0.11.70 | 0.11.96 |
+      | comfyui-embedded-docs | 0.5.18 | 0.5.12 | 0.5.14 |
+      | comfy-aimdo | 0.6.0 | 0.5.5 | 0.6.0 ✅ |
+      | comfy-kitchen | 0.2.42 | 0.2.35 | 0.2.40 |
+      `comfy-kitchen` 缺 9 个新符号（`window_attention` / `int8_decode` / `gated_delta_*` /
+      `flash_attention_decode_gqa` 等），0.47.0 源码已直接引用 → 需补 wheel。
+      补齐流程：本地 `scripts/download_wheels.sh` 下载 → 进 `packages/comfyui/` →
+      同步更新 `plans/to-download.txt` 钉定 → README 登记 → 云端跑 `scripts/install_offline.sh`。
+- [x] ~~**本地仓库 ComfyUI 快照滞后**~~ **已完成**：本地 `C500-Comfyui-Package/comfyui/` 已换成 0.47.0
+      （`diff -rq` 与上游零差异），分 5 个 commit 推到 OpenI 远程（`f382658`）。
 - [ ] **ComfyUI 工作流缺模型文件**：历史工作流 `video_minimax_h3_t2v`（MiniMax H3 文生视频）
       提示 5 个问题，safetensors（unet/clip/vae/audio_vae）未上传容器。
       ComfyUI 本体已跑通，补齐模型即可出片（体积大，走 git 仓库或分块上传待定）。
 - [ ] **云端 PortAudio 缺失**：`sounddevice` 已装但 import 失败（`OSError: PortAudio library not found`）。
       需在云端容器装 `libportaudio2`（apt），非 Python 包问题。
-- [ ] **云端任务计费**：GPU 实例一直 RUNNING，已超 2 小时。需确认是否继续占用。
+- [x] ~~**云端任务计费**~~（2026-11-30 核对：列表已无长跑实例，旧任务 950712 为 STOPPED；
+      现在按「用时才 RUNNING」方式启停，不再有长期占用）
 - [ ] **云端旧版 wheel 清理**：云端有 8 个已被 v0.42.0 替代的旧 wheel，
       与本地 git commit `1b27e16` 的清理不一致 → 需同步删除。
 

@@ -404,3 +404,87 @@ F:\openi\
 ├── memory\                     ★ agent 记忆区（本文件所在）
 └── skills\                     agent 技能沉淀（browser-cdp）
 ```
+
+---
+
+## ★★★ 内置浏览器接管通道（2026-11-30 新增，**仅本 agent 验证**）
+
+> **范围声明**：这套方法只在接管本项目的 agent（Freebuff 内置 Chromium）上实测通过，
+> **未在其他 agent 上验证**是否可行。其他 agent 继续用上文 `tools/web/cdp_daemon.py` 那套，两者互不影响。
+
+**与旧方案的差别**：不需要 `chrome://inspect` 开远程调试、不需要守护进程、不弹任何授权窗，
+代价是**不共享用户日常 Chrome 的登录态**（内置浏览器是独立 profile）。
+
+| 项 | 事实 |
+|----|------|
+| profile | `persist:freebuff-browser-<hash>-default`，独立于用户 Chrome |
+| 登录态 | 在**自己** profile 里持久保存；关标签页/重开仍登录（实测） |
+| 首次登录 | 需用户在该面板里自己输一次账号密码（cybronya / uid 190540） |
+| 域名 | 内置浏览器里 `document.cookie` 只有 `_csrf` + 统计 cookie，登录 cookie 是 httpOnly |
+
+**操作姿势（比截图/整页 DOM 省两个数量级 token）**
+- `preview_open` 开 URL；`preview_navigate` 跳转（`reload`/`back` 也支持）
+- `preview_snapshot` 拿可访问性树 + `uid` → `preview_click(uid)` / `preview_type(uid)`
+- `preview_evaluate(JS)` 读数据：表格、JSON、抓接口，**首选**（一次一表达式，返回 JSON 字符串）
+- `preview_wait(text=…)` 可等状态文案，但对 Element UI 的表格文案不可靠（实测 15s 未匹配而内容其实已在），
+  **改用 `preview_evaluate` + `setTimeout` 读回状态更准**
+
+**OpenI API 事实（2026-11-30 重申/修正）**
+- 除 `/api/v1/user` 外，AI 任务类接口**必须带 `_csrf`**：
+  `GET /api/v1/ai_task/my_list?page=1&limit=10&_csrf=<cookie>`，或加 `X-CSRF-Token` 头；
+  裸请求 → **401**（不是登录失效）。`_csrf` cookie 在页面里 `document.cookie` 可见，长度约 54。
+- `GET /api/v1/user` → 裸请求 200，可用来确认登录态（返回 id/login/email/last_login）
+- `GET /api/v1/ai_task/creation/required` → **500**（现版本已挂），判断能否建任务别依赖它
+- 任务列表返回结构：`data.tasks[].task`，字段 `id / display_job_name / status / detailed_status / cluster / compute_source / created_unix`
+- `/cloudbrains` 页面是**两层 table**：`tables[0]` 是表头，`tables[1]` 才是数据行（取行用 `querySelectorAll('table')[1]`）
+
+**「再次调试」语义（实测）**
+- 点行内「再次调试」= **新建一条 DEBUG 任务（新 id）**，旧 STOPPED 记录随即从列表消失
+  （950712 STOPPED → 点击后 950726 RUNNING，创建时间刷新，约 1-3 秒完成状态切换）
+- 状态 RUNNING 后行内才出现可点的调试入口；在此之前 `end_point`/`port` 恒为空
+- 调试任务上限 5 个，且「停止」不释放槽位，必须真删除（见上文）
+
+**★ 任务启停生命周期（2026-12-01 用户纠正后实测）**
+- **账号同时只能有 1 个等待/运行中的同类任务。** 容器空闲 1 小时会自动关闭，
+  重开必须对**已有任务**点「**再次调试**」（`POST /api/v1/ai_task/restart?id=<旧id>`），
+  **绝不新建任务**。平台会生成**新实例 id**（951567 → 951682，同名 `cybro202611012346831`），
+  旧记录仍留在列表（STOPPED）——这是平台机制，不是新建任务。
+- **坑**：误建的新任务处于 PREPARING 时会挡住「再次调试」，报
+  「您已经有 1个 同类任务 正在等待或运行中…」；此时 UI 的删除/停止按钮是 disabled，
+  得走 API `POST /api/v1/ai_task/del?id=<id>`（返回 `{"code":0,"msg":"ok","data":null}`）。
+- 选型：容器内**没有 curl/wget**，只有 python3。
+- 实测停止后重启：951682 STOPPED（跑 01:34:59）→ `restart` 返回新实例 951877，
+  WAITING 约 40s 转 RUNNING；`debug_url` 仍是同一 notebook 路径，token 为空（靠 cookie）。
+- 页面刷新后 `window.OIC` 丢失；OpenI 侧 **CSRF 会轮换且存在 `meta[name="_csrf"]`**
+  （不是 `csrf-token`），每次调用前重读，否则返回 `Invalid csrf token.`。
+
+**★ ComfyUI 源码镜像同步（2026-12-01 打通）**
+- `git clone --depth 1 https://gh-proxy.com/https://github.com/comfyanonymous/ComfyUI.git /tmp/ComfyUI.new`
+  （64MB，约 60s；直连 90s 只下 1.5MB）
+- 用 `git -C /tmp/ComfyUI.new archive HEAD | tar -x -C <目标目录>` 展开：
+  **天然不带内嵌 .git**，符合本项目「快照已去 .git」约定；换完 `diff -rq --exclude=.git` 校验零差异。
+- 本次：**0.42.0 → 0.47.0**（commit `3b917711`），`main.py --help` EXIT=0，
+  torch `2.10.0+metax3.8.1.0` / numpy `1.26.4` **未被改动**。
+- **云端工作副本的修改不会自动回传 OpenI 仓库**：要落盘到仓库就在**本机**改完 commit
+  → `git push`（单次 ≤140MB，250MB 的 wheel 要拆成多批，本次拆 5 个 commit）
+  → 容器 `git remote set-url origin http://openi.pcl.ac.cn/...` 后 `git fetch`。
+  容器内 **https 到 openi 会 `gnutls_handshake() failed`**，必须改 http 协议。
+- **容器文件系统跨实例保留**：951682 关闭后点「再次调试」得到 951877，
+  `/tmp/code/C500-Comfyui-Package` 仍是上轮拉到的 `f382658`，fetch 的结果和 wheel 都还在。
+- **0.47.0 启动硬依赖 `comfy-kitchen ≥ 0.2.42`**（旧 0.2.35/0.2.40 缺
+  `comfy_kitchen.int8_decode`，import 即崩）。补装 9 个包后验证：
+  `GET /system_stats` → `HTTP 200`、`comfyui_version=0.47.0`、`cuda:0 MetaX C500 : native`。
+- 验收方式：后台 `bg()` 起服务落日志 + `urllib` 打 `/system_stats`，**别用
+  `timeout N python3 main.py`**（验证到一半自己把服务抬走）。
+
+- **Terminal 通道（最接近 SSH）**：`POST /api/terminals {}` 拿 name →
+  `WS {base}/terminals/websocket/<name>`；**消息是 `[type, content]` 二元数组**，
+  发 `["stdin","cmd\n"]`，收 `["setup",{}]` / `["stdout","..."]`。
+  用 `{type,content}` 对象会被静默忽略；用 `/api/terminals/<name>` 当 WS 会 1006 直接断。
+- **SSH：不可用**。容器是 K8s Pod（root, Ubuntu 22.04），镜像自带 sshd 但没有对外端口
+  （只注入 `*_TASK0_SERVICE_PORT=8888` 与 10.x 内部地址）。
+  **内网穿透（frp/ngrok）平台明令禁止**，违者扣积分/封号 —— 不要用。
+  容器内 HTTP 服务只能走 Jupyter 的 `/proxy/<port>/` 路径代理（ComfyUI 8188 就是这么对的）。
+
+**当前账号状态（2026-11-30）**：仅 1 条任务 `cybro202611012346831` = 950726 RUNNING，
+C2Net / METAX-GPGPU / C500，项目 `cybronya / C500-Comfyui-Package`。无旧实例占用。
