@@ -194,11 +194,24 @@ python tools/cloud/cloud_shell.py --file /f/openi/xxx.sh 300
 
 ---
 
-## 6. 阶段 F：离线安装与验证
+## 6. 阶段 F：依赖安装与验证
+
+**默认在线安装**（镜像源现场 pip，不需要先把 wheel 推进仓库）：
 
 ```bash
 cd /tmp/code/C500-Comfyui-Package
-bash scripts/install_offline.sh          # core：packages/comfyui（28 包）
+bash scripts/install_online.sh          # 默认 core：按 plans/to-download.txt 装
+bash scripts/install_online.sh all      # core + batch2
+bash scripts/install_online.sh check    # 只校验，不安装
+PIP_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple bash scripts/install_online.sh   # 换源
+```
+
+实测（2026-12-02，容器 951877）：8 包 238MB / 116s ≈ 2.0 MB/s，RC=0；已满足时 1s 返回。
+
+**离线兜底**（云端网络不可用，或要完全复现时）：
+
+```bash
+bash scripts/install_offline.sh          # core：packages/comfyui（29 wheel）
 bash scripts/install_offline.sh check    # 只校验齐全性，不安装
 bash scripts/install_offline.sh all      # core + batch2（含 sdist，耗时更长）
 ```

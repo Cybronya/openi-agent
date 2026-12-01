@@ -5,6 +5,9 @@
 **本地 wheel → git push → 平台建任务 → 平台自动 clone → 云端 install_offline.sh → 验证**，
 全链路一次跑通。
 
+> **2026-12-02 起安装默认改走在线**：`scripts/install_online.sh`（镜像源现场 pip，实测 2.0 MB/s）。
+> 离线链路（本机下载 → push 250MB → 云端解压）太长太麻烦，降为兜底；下面的离线描述仅作历史记录。
+
 - 8 个新 wheel 已装进云端 C500：`comfyui-frontend-package` **1.53.6 → 1.57.1**，
   **28/28** 包与 `plans/to-download.txt` 逐一对齐；
   torch `2.10.0+metax3.8.1.0` / numpy 1.26.4 / scipy 1.16.0 / pillow 11.2.1 **均未被破坏**。

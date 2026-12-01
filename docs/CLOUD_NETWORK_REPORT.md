@@ -172,3 +172,8 @@ git -C /tmp/ComfyUI.new archive HEAD | tar -x -C /tmp/code/C500-Comfyui-Package/
   dry-run 会整包下载（实测把 ~2GB 的 torch 也拉起来，只能强杀）。
 - 与离线对比：离线只需容器内解压 `packages/` 的 9 个 wheel（不占带宽），
   在线版省掉“把 wheel 推进仓库”的 250MB push；两者装的是同一份 pin 清单。
+
+**结论（2026-12-02 定型）**：默认改走**在线安装**（`scripts/install_online.sh`），离线 wheel 降为兜底。
+理由：离线链路长（本机交叉下载 → push 250MB → 云端 clone → 解压装），每步都可能卡住且难排查；
+而在线 2 分钟就能装完，平台近期链路已明显好转。保留离线的场景只有两个：云端网络不可用、
+或需要完全复现某次安装。
