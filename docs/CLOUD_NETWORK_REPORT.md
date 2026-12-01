@@ -152,3 +152,23 @@ git -C /tmp/ComfyUI.new archive HEAD | tar -x -C /tmp/code/C500-Comfyui-Package/
 3. 容器 DNS 的 2 秒 AAAA 回落是常态，脚本里别把首个请求的延迟当带宽指标。
 4. 大文件（wheel 仓库、模型权重、Release）继续走 OpenI 仓库 / 数据集 / ModelScope，
    网络镜像不解决大件。
+
+## 7. 阿里源 vs 离线 wheel：安装耗时实测（2026-12-02，容器 951877）
+
+场景：ComfyUI 0.47.0 的 8 个专属依赖（frontend、templates 系列、embedded-docs、kitchen，
+共 238MB），镜像站走 `https://mirrors.aliyun.com/pypi/simple/`。
+
+| 测法 | 结果 |
+| --- | --- |
+| `pip download --no-deps`（纯下载） | 238 MB / **118 s** ≈ 2.0 MB/s |
+| `pip install --force-reinstall --no-cache-dir`（下载+解压安装） | RC=0 / **116 s** ≈ 2.0 MB/s |
+| `bash scripts/install_online.sh`（已满足时） | **1 s** 返回，全部 `already satisfied` |
+
+结论：
+- 耗时几乎全在下载，解压安装可忽略（下载 118s vs 安装 116s）。
+- 阿里源对大 wheel 偶发断流（日志出现 `Connection interrupted ... Attempting to resume`），
+  pip 会自动续传，脚本加 `--timeout 60 --retries 5` 即可。
+- **`pip install --dry-run --ignore-installed` 不能用来估体量**：阿里源无 PEP 658 元数据，
+  dry-run 会整包下载（实测把 ~2GB 的 torch 也拉起来，只能强杀）。
+- 与离线对比：离线只需容器内解压 `packages/` 的 9 个 wheel（不占带宽），
+  在线版省掉“把 wheel 推进仓库”的 250MB push；两者装的是同一份 pin 清单。
