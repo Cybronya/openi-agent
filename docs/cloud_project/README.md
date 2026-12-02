@@ -16,7 +16,7 @@
 
 | 路径 | 说明 |
 | --- | --- |
-| `comfyui/` | ComfyUI 源码快照（v0.47.0，upstream commit 2d06125，2026-12-01） |
+| `comfyui/` | **不进 git**：容器内 `scripts/fetch_comfyui.sh` 浅拉取（2026-12-03 起） |
 | `plans/` | 依赖 pin 清单与环境档案（`to-download.txt` 是版本唯一权威） |
 | `scripts/` | 在线安装 / 校验 / 测速脚本 |
 | `logs/` | 安装过程的日志输出 |

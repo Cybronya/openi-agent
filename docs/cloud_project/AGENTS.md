@@ -14,7 +14,7 @@
 
 | 路径 | 说明 |
 | --- | --- |
-| `comfyui/` | ComfyUI 源码快照（v0.47.0，upstream commit 2d06125） |
+| `comfyui/` | **不进 git**：容器内 `scripts/fetch_comfyui.sh` 浅拉取（2026-12-03 起） |
 | `scripts/` | `install_online.sh` / `cloud_up.sh` / `verify_comfy.py` / `net_speedtest.py` |
 | `plans/` | 依赖 pin 清单、探测报告（`cloud-env.md` 是环境事实唯一权威） |
 | `logs/` | 操作日志，文件名带日期 |

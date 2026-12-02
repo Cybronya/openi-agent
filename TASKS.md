@@ -38,9 +38,8 @@ F:\openi\
 │       └── cloud_exec.py         笔记本 UI 方式执行（备用）
 ├── C500-Comfyui-Package\     ★ 数据面（2026-11-01 整体并入，嵌套保留独立 git，
 │                               origin 指向 OpenI 远程，云端部署链路不变）
-│   ├── comfyui\                  ComfyUI v0.42.0 源码快照
 │   ├── plans\                    清单（to-download.txt 版本权威 / cloud-env.md 环境权威）
-│   ├── scripts\                  install_online.sh / cloud_up.sh / verify_comfy.py / net_speedtest.py
+│   ├── scripts\                  fetch_comfyui.sh / install_online.sh / cloud_up.sh / link_models.py / verify_comfy.py（comfyui/ 不入库，容器内浅拉取）
 │   └── logs\                     操作日志
 ├── docs\
 │   ├── INTEGRATION.md         ★ 整合设计文档
@@ -63,7 +62,7 @@ F:\openi\
 | 账号 | `cybronya`（id 190540），内置浏览器会话（关标签重开仍登录） |
 | 计算任务 | 2 条：旧任务 `cybro202611012346831`（实例 952913 已于 2026-12-02 手动 STOPPED）；新任务 **`cybro20261203024542`**，调试任务，**实例 952999 RUNNING**，建时就勾选了平台模型 `minimax-h3-toolkit`（`pretrain_model_id_str=ec214841-…`）。用完不用手停，空闲 1 小时自动关 |
 | 实例沿革 | 951682 →（自动关）951877 →（再次调试）952913 →（停止）→ **新任务 952999**；更早 951567 / 950726 / 950712 / 920100 全部 STOPPED。日常重开仍点同一任务的「再次调试」；**只有要换「引入的模型/镜像/规格」时才新建任务**（建前必须先停旧的，同类任务同时只允许 1 个） |
-| 现行流程 | 见 **`docs/CLOUD_WORKFLOW.md`**（一页：时间线 / 云端状态 / 6 步流程 / 优化记录）。容器内一键起服务：`bash scripts/cloud_up.sh` |
+| 现行流程 | 见 **`docs/CLOUD_WORKFLOW.md`**（一页：时间线 / 云端状态 / 6 步流程 / 优化记录）。容器内一键起服务：`bash scripts/cloud_up.sh`（第一步浅拉取 ComfyUI 源码，仓库不再存源码） |
 | 最近复测 | 2026-12-03（平台时间）新实例 **952999** 全新容器跑通：`cloud_up.sh` 在线装 9 包（106s，阿里源）→ `check` 29/29 对齐 → ComfyUI **0.47.0** / torch 2.10.0+metax3.8.1.0 / python 3.12.11，设备 `cuda:0 MetaX C500 : native` 65120 MB，节点 1098，测试工作流 `completed=True`。随后 `link_models.py` 建 16 条软链（159.4 GB），`/models/{diffusion_models,vae,loras,text_encoders}` 枚举 4/3/7/2 |
 | 大模型 | 容器可跑文本 LLM：`python3 scripts/llm_smoke.py`（ModelScope 拉权重 + 镜像自带 transformers）；实测 0.49B @ 15.25 tok/s，详见 `docs/LLM_CAPABILITY.md` |
 | 平台模型 | 建任务勾选「模型」→ 只读挂载 `/tmp/pretrainmodel/<名称>`（当前 `minimax-h3-toolkit` 160GB）；`scripts/link_models.py` 软链进 ComfyUI，已能在 `/models/*` 列出（952999 复验通过；新容器 `comfyui/models` 可能整个不存在，脚本现已自动 mkdir）。下载不可行（OBS 签名直链需登录态）；纯接口建任务见 `docs/PLATFORM_MODELS.md` §1.1 |

@@ -1,6 +1,6 @@
 # 云端依赖部署 Playbook（在线安装）
 
-> **场景**：把 `C500-Comfyui-Package` 仓库（依赖 pin + 源码快照，不含 wheel）部署到启智平台
+> **场景**：把 `C500-Comfyui-Package` 仓库（依赖 pin + 启停脚本，不含 wheel 也不含 ComfyUI 源码）部署到启智平台
 > `openi.pcl.ac.cn` 的 C500 容器里，在容器内用镜像源现场装依赖。
 >
 > **最后验证**：2026-12-02 全流程跑通（在线装 8 包 / 238MB / 116s），torch 栈未受损。
@@ -10,7 +10,7 @@
 ## 0. 全链路一览
 
 ```
-本地修改 `plans/to-download.txt` 的 pin（或 comfyui/ 源码）
+本地修改 `plans/to-download.txt` 的 pin / 脚本（ComfyUI 源码不进仓库，容器内浅拉取）
         │  git add + commit + push（唯一必需的一次提交）
         ▼
 远程仓库 cybronya/C500-Comfyui-Package（master）

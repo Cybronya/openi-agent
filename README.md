@@ -51,9 +51,8 @@ python tools/cloud/actions.py debug              # 点「调试」进容器
 │       ├── cloud_shell.py        内核 WebSocket 执行 shell
 │       └── cloud_exec.py         笔记本 UI 方式执行（备用）
 ├── C500-Comfyui-Package/     ★ 数据面（嵌套独立 git，origin 指向 OpenI 远程）
-│   ├── comfyui/                  ComfyUI v0.47.0 源码快照
 │   ├── plans/                    pin 清单与依赖档案（to-download.txt 为版本权威）
-│   ├── scripts/                  在线安装/校验/测速脚本（不含离线安装）
+│   ├── scripts/                  拉源码/在线安装/校验/测速脚本（comfyui/ 不入库，容器内浅拉取）
 │   ├── logs/                     操作日志
 │   └── AGENTS.md                 硬性规则（torch 禁令等）
 ├── docs/

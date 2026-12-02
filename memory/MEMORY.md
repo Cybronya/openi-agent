@@ -171,8 +171,8 @@ python tools/cdp_daemon.py --client '{"cmd":"html","mode":"sel","selector":"tabl
 **目录结构**：
 | 路径 | 内容 |
 |------|------|
-| `comfyui/` | ComfyUI 源码快照 v0.47.0（upstream commit 2d06125） |
-| `scripts/` | install_online.sh / cloud_up.sh / verify_comfy.py / net_speedtest.py |
+| `comfyui/` | **不入库**（.gitignore）：容器内 `scripts/fetch_comfyui.sh` 浅拉取 |
+| `scripts/` | fetch_comfyui.sh / install_online.sh / cloud_up.sh / link_models.py / verify_comfy.py / net_speedtest.py |
 | `plans/` | 依赖 pin 清单、cloud-env.md（环境事实唯一权威）、探测报告 |
 | `logs/` | 操作日志，文件名带日期 |
 

@@ -57,10 +57,10 @@
 ## 3. 现行流程（优化后：6 步）
 
 ```
-① 本机改代码/清单        →  git push OpenI（单批 ≤140MB）
+① 本机改代码/清单        →  git push OpenI（仓库只存脚本+pin，很小）
 ② 云端点「再次调试」      →  等 RUNNING，进 JupyterLab
-③ 源码同步（可选）        →  gh-proxy clone 上游 + git archive 覆盖 comfyui/
-④ 依赖                   →  bash scripts/cloud_up.sh        ← 一条命令搞定
+③ 源码                   →  bash scripts/fetch_comfyui.sh   ← 浅拉取，几 MB tarball
+④ 依赖+启动              →  bash scripts/cloud_up.sh        ← 一条命令搞定（已含③）
 ⑤ 访问                   →  <JupyterLab>/proxy/8199/
 ⑥ 用完                    →  什么都不用做，空闲 1 小时自动关
 ```
@@ -76,23 +76,25 @@ git add -A && git commit -m "..." && git push origin master
 
 浏览器打开任务详情 → 「再次调试」→ 打开 JupyterLab（`window.OIC` 注入见 `docs/JUPYTER_API.md`）。
 
-### 步骤 ③：源码同步（只在需要跟上游时做）
+### 步骤 ③：源码（容器内浅拉取，仓库里不再有 comfyui/）
 
-容器内 `openi.pcl.ac.cn` 的 https 被 TLS 拒绝（`gnutls_handshake() failed`），
-所以**不在容器里 git fetch 本仓库**，而是镜像源拉上游再覆盖快照：
+ComfyUI 上游天天更新，源码**不进 git**（`.gitignore` 忽略 `comfyui/`），容器里按需拉：
 
 ```bash
-git clone --depth 1 https://gh-proxy.com/https://github.com/comfyanonymous/ComfyUI.git /tmp/ComfyUI.new
-git -C /tmp/ComfyUI.new archive HEAD | tar -x -C /tmp/code/C500-Comfyui-Package/comfyui
+bash scripts/fetch_comfyui.sh                 # 没有才拉，默认跟上游 master
+FORCE=1 bash scripts/fetch_comfyui.sh         # 更新到最新（保留 models/ custom_nodes/ input/ output/）
+COMFY_REF=v0.47.0 bash scripts/fetch_comfyui.sh   # 固定版本
 ```
 
-`git archive` 天然不带内嵌 `.git`，符合「快照去 .git」约定。同步后本地 `diff -rq --exclude=.git` 核对。
+拉取顺序：codeload tarball → gh-proxy tarball → gh-proxy/直连 的 `git clone --depth 1`。
+2026-12-03 容器实测：codeload 整包 **12.4 MB** 一次成功，解包秒级；tarball 天然不带 `.git`。
+注意容器内拉**本仓库**必须用 `http://openi.pcl.ac.cn/...`（https 被 TLS 拒）。
 
 ### 步骤 ④：依赖 + 启动（本次新增的一键入口）
 
 ```bash
 cd /tmp/code/C500-Comfyui-Package
-bash scripts/cloud_up.sh          # 校验 → 缺则装 → 启动 → 自检，一条命令
+bash scripts/cloud_up.sh          # 拉源码 → 校验 → 缺则装 → 启动 → 自检，一条命令
 ```
 
 拆开用也可以：
