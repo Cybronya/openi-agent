@@ -1,5 +1,9 @@
 # 云端容器全网测速与 GitHub 加速报告（2026-12-01）
 
+> **2026-12-02 全量复测见 `docs/CLOUD_NETWORK_2026-12-02.md`**。本文关于 GitHub / gh-proxy 的结论已被推翻：
+> gh-proxy clone 从 19.6 MB/s 掉到 0.07 MB/s，今天拉源码要用 codeload tarball；pip 源可用性以新报告为准
+> （清华虽快但缺 `comfyui-workflow-templates-media-assets-02`，默认源仍需留在阿里云）。
+
 测试环境：任务 **951567** 容器（`C2Net / METAX-GPGPU C500`，启智混合智算集群，镜像
 `C500-py3.12-torch2.10-git-unzip-proxy-comfyui`），Ubuntu 22.04，K8s Pod，root。
 入口：内置浏览器 → OpenI →「调试」→ JupyterLab → kernel（脚本落到 `/tmp/code`）。

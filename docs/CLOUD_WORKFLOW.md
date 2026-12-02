@@ -163,7 +163,9 @@ bash scripts/cloud_up.sh          # 校验 → 缺则装 → 启动 → 自检�
 |------|------|
 | `TASKS.md` | 断点续做唯一入口（阶段进度、待办） |
 | `docs/CLOUD_DEPLOY_PLAYBOOK.md` | 建任务表单 / 平台 API / 16 条坑位速查 |
-| `docs/CLOUD_NETWORK_REPORT.md` | 三轮全网测速原始数据 |
+| `docs/CLOUD_NETWORK_REPORT.md` | 2026-12-01 三轮全网测速原始数据（GitHub 结论已过时） |
+| `docs/CLOUD_NETWORK_2026-12-02.md` | **2026-12-02 全量复测**（22 个目标 DNS/TCP、HTTP 吞吐、pip 四源、clone 对比、依赖批次可用性） |
+| `C500-Comfyui-Package/scripts/net_speedtest.py` | 容器内测速脚本（同口径可复跑） |
 | `docs/JUPYTER_API.md` | 页内 `window.OIC` REST/WS 用法 |
 | `C500-Comfyui-Package/AGENTS.md` | 依赖项目硬性规则 |
 | `C500-Comfyui-Package/scripts/cloud_up.sh` | **一键：校验 → 安装 → 启动 → 自检** |
