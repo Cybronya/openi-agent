@@ -32,6 +32,7 @@
 | 2026-12-02 | **安装策略收敛为仅在线** | 删除 `packages/` 与全部离线脚本，文档/记忆改口径 |
 | 2026-12-02 | 启动 + 执行链路完整复测 | 1099 节点、空图工作流 `success`、PNG 落盘、GUI 经 `/proxy/8199/` 完整渲染 |
 | 2026-12-02 04:06 | 实例 951877 空闲自动停止 | 运行 03:09:00；容器 `/tmp/code` 内容**跨实例保留** |
+| 2026-12-02 晚 | 安装收敛为仅在线 + 容器复测 + 大模型能力 | 在线装 9 包、`check` 29/29、`cloud_up` 全绿；`llm_smoke.py` 0.49B @ 15.25 tok/s |
 
 ---
 
@@ -171,5 +172,7 @@ bash scripts/cloud_up.sh          # 校验 → 缺则装 → 启动 → 自检�
 | `C500-Comfyui-Package/scripts/cloud_up.sh` | **一键：校验 → 安装 → 启动 → 自检** |
 | `C500-Comfyui-Package/scripts/install_online.sh` | **唯一安装入口**（`check`/换源回退） |
 | `C500-Comfyui-Package/scripts/verify_comfy.py` | 健康自检（RC=0 才算通过） |
+| `C500-Comfyui-Package/scripts/llm_smoke.py` | **大模型能力**：ModelScope 拉权重 + transformers 推理 |
+| `docs/LLM_CAPABILITY.md` | 大模型能力说明与实测（含 KV cache 坑位） |
 | `C500-Comfyui-Package/plans/to-download.txt` | 版本钉死唯一权威（29 条） |
 | `memory/MEMORY.md` · `memory/YYYY-MM-DD.md` | 长期记忆 + 每日过程 |

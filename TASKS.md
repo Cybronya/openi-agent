@@ -64,6 +64,8 @@ F:\openi\
 | 计算任务 | 仅 1 条：`cybro202611012346831`，调试任务；**当前实例 952913 RUNNING**（2026-12-02 由 951877 点「再次调试」重启而来，用于网络测速）；上一实例 951877 于 04:06:13 空闲自动停止（运行 03:09:00）。用完不用手停，空闲 1 小时自动关 |
 | 实例沿革 | 951682 →（自动关）→ 951877；更早 951567 / 950726 / 950712 / 920100 全部 STOPPED。**重开一律点同一任务的「再次调试」重启，绝不新建任务**（同类任务同时只允许 1 个） |
 | 现行流程 | 见 **`docs/CLOUD_WORKFLOW.md`**（一页：时间线 / 云端状态 / 6 步流程 / 优化记录）。容器内一键起服务：`bash scripts/cloud_up.sh` |
+| 最近复测 | 2026-12-02 在 952913 跑通：在线装 9 包 → `check` 29/29 对齐 → `cloud_up.sh` 启动 + 空图工作流 `completed=True`、URL HTTP 200 |
+| 大模型 | 容器可跑文本 LLM：`python3 scripts/llm_smoke.py`（ModelScope 拉权重 + 镜像自带 transformers）；实测 0.49B @ 15.25 tok/s，详见 `docs/LLM_CAPABILITY.md` |
 | ComfyUI 版本 | **0.47.0**（upstream commit `3b917711`，2026-11-30），本地仓库与云端容器均已同步，8 个新依赖 wheel 已装、启动验证通过 |
 | 排队情况 | 2026-12-01 18:28 提交的 951524 卡了 50 分钟（`[FailedScheduling] all nodes are unavailable: 26 node(s) resource fit failed`），停止后 19:18 重排为 951567，排队第 2 位，约 20:09 转为 RUNNING |
 | 网络 | 非全局限速，GitHub 被针对性限速（直连 clone 0.017 MB/s）；**clone 走 `https://gh-proxy.com/https://github.com/…` 实测 19.6 MB/s**，详见 `docs/CLOUD_NETWORK_REPORT.md` |
@@ -233,6 +235,8 @@ $ bash scripts/install_online.sh check
       补齐流程：更新 `plans/to-download.txt` 钉定 → README 登记 → 云端跑 `scripts/install_online.sh`。
 - [x] ~~**本地仓库 ComfyUI 快照滞后**~~ **已完成**：本地 `C500-Comfyui-Package/comfyui/` 已换成 0.47.0
       （`diff -rq` 与上游零差异），分 5 个 commit 推到 OpenI 远程（`f382658`）。
+- [x] ~~**容器内引入大模型能力**~~ **已完成（2026-12-02）**：`scripts/llm_smoke.py`，ModelScope 拉权重，
+      0.49B 模型在 C500 上 15.25 tok/s；KV cache 在 MACA torch 上不可用 → 已回退 `use_cache=False`。
 - [ ] **ComfyUI 工作流缺模型文件**：历史工作流 `video_minimax_h3_t2v`（MiniMax H3 文生视频）
       提示 5 个问题，safetensors（unet/clip/vae/audio_vae）未上传容器。
       ComfyUI 本体已跑通，补齐模型即可出片（体积大，走 git 仓库或分块上传待定）。
