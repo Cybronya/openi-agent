@@ -32,6 +32,37 @@ LOCAL_PRETRAIN_MODEL_PATH=/tmp/pretrainmodel
 
 > 已在运行的任务改不了模型列表：要么重建任务（重新勾选），要么用下面的下载方案另想办法。
 
+### 1.1 不想点表单？直接用创建接口（已验证）
+
+表单里选择模型，最终提交的就是一个字段 **`pretrain_model_id_str`**（`;` 分隔的 aimodel id）。
+拿到模型 id 就能一条请求建任务：
+
+```js
+// 模型 id（公开可读，无需登录）
+GET /api/v1/aimodel?aimodel_name=FoundationModel/minimax-h3-toolkit
+//  → data.id = ec214841-275c-4fa8-800c-dc4ad4277c2e
+
+// 建调试任务（带 CSRF）
+POST /api/v1/cybronya/C500-Comfyui-Package/ai_task/create?_csrf=<token>
+{
+  "repoOwnerName":"cybronya", "repoName":"C500-Comfyui-Package",
+  "job_type":"DEBUG", "cluster":"C2Net", "compute_source":"METAX-GPGPU",
+  "display_job_name":"cybro20261203024542", "description":"",
+  "branch_name":"master",
+  "pretrain_model_id_str":"ec214841-275c-4fa8-800c-dc4ad4277c2e",   // ← 模型就是这里
+  "image_id":"0b0ac7785b434ee68886d6f60b2a2e62",
+  "image_name":"C500-py3.12-torch2.10-git-unzip-proxy-comfyui",
+  "dataset_uuid_str":"", "has_internet":2, "spec_id":333
+}
+→ {"code":0,"data":{"id":952999}}
+```
+
+要点：
+- **同一账号只能有 1 个等待/运行中的调试任务**，建之前先把旧的停掉（`POST /api/v1/ai_task/stop?id=…&_csrf=`）。
+- 镜像 id 可查 `GET /api/v1/images/custom?q=C500&cloudbrainType=-1&jobType=DEBUG&computeResource=METAX-GPGPU`。
+- `has_internet`: 1=否、2=是；`spec_id`: C500 = 333（N260 建议在 UI 里确认）。
+- 字段名出自前端 `formCfg` 的 `case "model"` 分支，改前端版本时以实际请求为准。
+
 ## 2. 挂载之后：软链进 ComfyUI（不复制）
 
 ComfyUI 只认 `comfyui/models/<类型>/`，所以用软链把挂载的权重接进去：
