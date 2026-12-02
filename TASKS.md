@@ -61,16 +61,16 @@ F:\openi\
 | 项 | 值 |
 |----|-----|
 | 账号 | `cybronya`（id 190540），内置浏览器会话（关标签重开仍登录） |
-| 计算任务 | 仅 1 条：`cybro202611012346831`，调试任务；**当前实例 952913 RUNNING**（2026-12-02 由 951877 点「再次调试」重启而来，用于网络测速）；上一实例 951877 于 04:06:13 空闲自动停止（运行 03:09:00）。用完不用手停，空闲 1 小时自动关 |
-| 实例沿革 | 951682 →（自动关）→ 951877；更早 951567 / 950726 / 950712 / 920100 全部 STOPPED。**重开一律点同一任务的「再次调试」重启，绝不新建任务**（同类任务同时只允许 1 个） |
+| 计算任务 | 2 条：旧任务 `cybro202611012346831`（实例 952913 已于 2026-12-02 手动 STOPPED）；新任务 **`cybro20261203024542`**，调试任务，**实例 952999 RUNNING**，建时就勾选了平台模型 `minimax-h3-toolkit`（`pretrain_model_id_str=ec214841-…`）。用完不用手停，空闲 1 小时自动关 |
+| 实例沿革 | 951682 →（自动关）951877 →（再次调试）952913 →（停止）→ **新任务 952999**；更早 951567 / 950726 / 950712 / 920100 全部 STOPPED。日常重开仍点同一任务的「再次调试」；**只有要换「引入的模型/镜像/规格」时才新建任务**（建前必须先停旧的，同类任务同时只允许 1 个） |
 | 现行流程 | 见 **`docs/CLOUD_WORKFLOW.md`**（一页：时间线 / 云端状态 / 6 步流程 / 优化记录）。容器内一键起服务：`bash scripts/cloud_up.sh` |
-| 最近复测 | 2026-12-02 在 952913 跑通：在线装 9 包 → `check` 29/29 对齐 → `cloud_up.sh` 启动 + 空图工作流 `completed=True`、URL HTTP 200 |
+| 最近复测 | 2026-12-03（平台时间）新实例 **952999** 全新容器跑通：`cloud_up.sh` 在线装 9 包（106s，阿里源）→ `check` 29/29 对齐 → ComfyUI **0.47.0** / torch 2.10.0+metax3.8.1.0 / python 3.12.11，设备 `cuda:0 MetaX C500 : native` 65120 MB，节点 1098，测试工作流 `completed=True`。随后 `link_models.py` 建 16 条软链（159.4 GB），`/models/{diffusion_models,vae,loras,text_encoders}` 枚举 4/3/7/2 |
 | 大模型 | 容器可跑文本 LLM：`python3 scripts/llm_smoke.py`（ModelScope 拉权重 + 镜像自带 transformers）；实测 0.49B @ 15.25 tok/s，详见 `docs/LLM_CAPABILITY.md` |
-| 平台模型 | 建任务勾选「模型」→ 只读挂载 `/tmp/pretrainmodel/<名称>`（当前 `minimax-h3-toolkit` 160GB）；`scripts/link_models.py` 软链进 ComfyUI，已能在 `/models/*` 列出。下载不可行（OBS 签名直链需登录态），见 `docs/PLATFORM_MODELS.md` |
+| 平台模型 | 建任务勾选「模型」→ 只读挂载 `/tmp/pretrainmodel/<名称>`（当前 `minimax-h3-toolkit` 160GB）；`scripts/link_models.py` 软链进 ComfyUI，已能在 `/models/*` 列出（952999 复验通过；新容器 `comfyui/models` 可能整个不存在，脚本现已自动 mkdir）。下载不可行（OBS 签名直链需登录态）；纯接口建任务见 `docs/PLATFORM_MODELS.md` §1.1 |
 | ComfyUI 版本 | **0.47.0**（upstream commit `3b917711`，2026-11-30），本地仓库与云端容器均已同步，8 个新依赖 wheel 已装、启动验证通过 |
 | 排队情况 | 2026-12-01 18:28 提交的 951524 卡了 50 分钟（`[FailedScheduling] all nodes are unavailable: 26 node(s) resource fit failed`），停止后 19:18 重排为 951567，排队第 2 位，约 20:09 转为 RUNNING |
 | 网络 | 非全局限速，GitHub 被针对性限速（直连 clone 0.017 MB/s）；**clone 走 `https://gh-proxy.com/https://github.com/…` 实测 19.6 MB/s**，详见 `docs/CLOUD_NETWORK_REPORT.md` |
-| 积分 | 余额 1174.60，资源规格 M 2.00 积分/时（约 587 小时） |
+| 积分 | 余额 1175.80，资源规格 M 2.00 积分/时（约 587 小时） |
 | 资源 | 无长期占用的 GPU 实例；任务按需启停 |
 | 操作通道 | **内置浏览器接管**（`preview_*`），见 `memory/MEMORY.md`「内置浏览器接管通道」一节 |
 
