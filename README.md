@@ -101,6 +101,7 @@ python cli/openi.py sync --upload --install      # 上传并安装
 
 ## 详细文档
 
+- `docs/CLOUD_WORKFLOW.md` —— **云端 ComfyUI 全过程一页存档**（时间线 / 当前状态 / 现行 6 步流程 / 优化记录）
 - `TASKS.md` —— 进度、待办、断点续做指引
 - `docs/INTEGRATION.md` —— 整合设计与能力矩阵
 - `docs/BROWSER_CDP_GUIDE.md` —— 网页操作完整方法论（含踩坑记录）
