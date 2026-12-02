@@ -168,6 +168,9 @@ bash scripts/cloud_up.sh          # 校验 → 缺则装 → 启动 → 自检�
 | `C500-Comfyui-Package/scripts/net_speedtest.py` | 容器内测速脚本（同口径可复跑） |
 | `docs/JUPYTER_API.md` | 页内 `window.OIC` REST/WS 用法 |
 | `C500-Comfyui-Package/AGENTS.md` | 依赖项目硬性规则 |
+| `docs/CLOUD_NET_BOOST.md` | **网速慢的整体方案**（六层组合 + 并发实测 + 决策树 + 坑位） |
+| `C500-Comfyui-Package/scripts/install_boost.sh` | **加速安装入口**：并发拉 wheel → 离线装 |
+| `C500-Comfyui-Package/scripts/fastdl.py` | 多源多连接下载器（分段续传 + 校验） |
 | `C500-Comfyui-Package/scripts/cloud_up.sh` | **一键：校验 → 安装 → 启动 → 自检** |
 | `C500-Comfyui-Package/scripts/install_online.sh` | 在线安装（`check`/换源回退） |
 | `C500-Comfyui-Package/scripts/verify_comfy.py` | 健康自检（RC=0 才算通过） |
