@@ -174,5 +174,7 @@ bash scripts/cloud_up.sh          # 校验 → 缺则装 → 启动 → 自检�
 | `C500-Comfyui-Package/scripts/verify_comfy.py` | 健康自检（RC=0 才算通过） |
 | `C500-Comfyui-Package/scripts/llm_smoke.py` | **大模型能力**：ModelScope 拉权重 + transformers 推理 |
 | `docs/LLM_CAPABILITY.md` | 大模型能力说明与实测（含 KV cache 坑位） |
+| `docs/PLATFORM_MODELS.md` | **用平台模型**：建任务勾选 → 只读挂载；下载为何不可行（OBS 签名直链） |
+| `C500-Comfyui-Package/scripts/link_models.py` | 把挂载的权重软链进 `comfyui/models/`（不复制） |
 | `C500-Comfyui-Package/plans/to-download.txt` | 版本钉死唯一权威（29 条） |
 | `memory/MEMORY.md` · `memory/YYYY-MM-DD.md` | 长期记忆 + 每日过程 |

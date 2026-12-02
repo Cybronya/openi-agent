@@ -66,6 +66,7 @@ F:\openi\
 | 现行流程 | 见 **`docs/CLOUD_WORKFLOW.md`**（一页：时间线 / 云端状态 / 6 步流程 / 优化记录）。容器内一键起服务：`bash scripts/cloud_up.sh` |
 | 最近复测 | 2026-12-02 在 952913 跑通：在线装 9 包 → `check` 29/29 对齐 → `cloud_up.sh` 启动 + 空图工作流 `completed=True`、URL HTTP 200 |
 | 大模型 | 容器可跑文本 LLM：`python3 scripts/llm_smoke.py`（ModelScope 拉权重 + 镜像自带 transformers）；实测 0.49B @ 15.25 tok/s，详见 `docs/LLM_CAPABILITY.md` |
+| 平台模型 | 建任务勾选「模型」→ 只读挂载 `/tmp/pretrainmodel/<名称>`（当前 `minimax-h3-toolkit` 160GB）；`scripts/link_models.py` 软链进 ComfyUI，已能在 `/models/*` 列出。下载不可行（OBS 签名直链需登录态），见 `docs/PLATFORM_MODELS.md` |
 | ComfyUI 版本 | **0.47.0**（upstream commit `3b917711`，2026-11-30），本地仓库与云端容器均已同步，8 个新依赖 wheel 已装、启动验证通过 |
 | 排队情况 | 2026-12-01 18:28 提交的 951524 卡了 50 分钟（`[FailedScheduling] all nodes are unavailable: 26 node(s) resource fit failed`），停止后 19:18 重排为 951567，排队第 2 位，约 20:09 转为 RUNNING |
 | 网络 | 非全局限速，GitHub 被针对性限速（直连 clone 0.017 MB/s）；**clone 走 `https://gh-proxy.com/https://github.com/…` 实测 19.6 MB/s**，详见 `docs/CLOUD_NETWORK_REPORT.md` |
