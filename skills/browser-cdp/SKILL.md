@@ -380,10 +380,12 @@ const j = await r.json();   // {content, size, type}
 - `GET /api/terminals` 可开终端（POST）
 - `GET /api/kernels` 列内核（state / connections）
 
-### pip 离线安装要点（sdist 必踩）
+### pip 在线安装要点（容器内的 3 个坑）
 ```bash
-# sdist（如 fairscale / antlr4-python3-runtime）在 --no-index 下无法装
-# 因为 pip 建隔离环境时要下载 setuptools → 必须加 --no-build-isolation
-python -m pip install --no-index --find-links packages/batch2 --no-build-isolation --no-deps <包名>
+# 1) 容器 pip 配置坏（install.trusted-host 带字面引号）→ 任何不带 -i 的安装都失败
+# 2) 大 wheel 会偶发断流，加超时/重试让 pip 自己续传
+# 3) --no-deps 防止连带升级 MetaX torch/numpy 栈
+python -m pip install --no-deps --timeout 60 --retries 5 \
+  -i https://mirrors.aliyun.com/pypi/simple/ -r plans/to-download.txt
 # 另外：subprocess(shell=True) 走 /bin/sh，不支持 <(...) 进程替换 → 先落地临时清单文件
 ```

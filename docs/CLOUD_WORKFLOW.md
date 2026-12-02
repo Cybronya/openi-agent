@@ -10,9 +10,9 @@
 
 ## 0. 一句话结论
 
-**云端 ComfyUI 已能离线零网络启动，也能在线快速补齐依赖；启动与执行链路（含真实出图）已验证通过。**
-安装方式定为 **在线为主（镜像源现场 pip，实测 2.0 MB/s）/ 离线兜底（`packages/` 29 wheel）**，
-不再需要「本机交叉下载 → push 250MB → 云端解压」这条长链路。
+**云端 ComfyUI 依赖全部走在线安装（镜像源现场 pip，实测 2.0 MB/s），启动与执行链路（含真实出图）已验证通过。**
+2026-12-02 起**只剩在线一条路径**：仓库不存 wheel、没有离线安装脚本，
+改依赖只需改 `plans/to-download.txt` 的 pin → 云端 `bash scripts/install_online.sh`。
 
 ---
 
@@ -21,7 +21,7 @@
 | 日期 | 事件 | 结果 |
 |------|------|------|
 | 2026-11-01 | 打通「网页操作 → 建任务 → 进容器 → 执行 shell」 | CDP/内核 WebSocket 通道稳定；建任务表单路径全部摸清 |
-| 2026-11-01 | 依赖批次 1/2 离线安装 | 28/28 版本对齐，torch 栈未动 |
+| 2026-11-01 | 依赖批次 1/2 安装 | 28/28 版本对齐，torch 栈未动 |
 | 2026-11-01 晚 | 数据面整体并入 `F:\openi\C500-Comfyui-Package` | 嵌套独立 git，origin 指向 OpenI，云端部署链路不变 |
 | 2026-11-02 | 200+ 一次性探针收敛成 `tools/cloud/actions.py` | 单次读页面 50 万 token → 1.5-2k token |
 | 2026-11-30 | 全网测速 + 任务生命周期纠正 | GitHub 家族被限速（gh-proxy 前缀 19.6 MB/s）；**容器 1 小时空闲自动关，重开点「再次调试」不新建任务** |
@@ -29,7 +29,7 @@
 | 2026-12-01 | 批次 4：8 个新 wheel + pin 29 条 | `comfy-kitchen 0.2.42` 是 0.47.0 启动必需（旧版缺 `int8_decode`） |
 | 2026-12-01 | 实例 951877 里装依赖 + 启动验证 | 9 包装上，`/system_stats` 200，0.47.0 / C500 native |
 | 2026-12-02 | 在线安装实测 | 8 包 238MB / 116s ≈ **2.0 MB/s**，RC=0；已满足时 1s 返回 |
-| 2026-12-02 | **安装策略改在线优先，离线降为兜底** | 脚本/文档/记忆全部改口径 |
+| 2026-12-02 | **安装策略收敛为仅在线** | 删除 `packages/` 与全部离线脚本，文档/记忆改口径 |
 | 2026-12-02 | 启动 + 执行链路完整复测 | 1099 节点、空图工作流 `success`、PNG 落盘、GUI 经 `/proxy/8199/` 完整渲染 |
 | 2026-12-02 04:06 | 实例 951877 空闲自动停止 | 运行 03:09:00；容器 `/tmp/code` 内容**跨实例保留** |
 
@@ -101,7 +101,6 @@ bash scripts/cloud_up.sh          # 校验 → 缺则装 → 启动 → 自检�
 | `bash scripts/install_online.sh check` | **只校验**云端已装版本 vs pin（秒级，不联网） |
 | `bash scripts/install_online.sh` | 在线安装 core（阿里 → 清华 → 中科大 自动换源） |
 | `bash scripts/install_online.sh all` | 再加批次 2（视觉/评测栈） |
-| `bash scripts/install_offline.sh` | 离线兜底（走 `packages/`，无需网络） |
 | `python3 scripts/verify_comfy.py` | 健康自检：版本/设备/节点数/端到端出图 |
 
 ### 步骤 ⑤：访问 GUI
@@ -119,10 +118,10 @@ bash scripts/cloud_up.sh          # 校验 → 缺则装 → 启动 → 自检�
 | 优化 | 之前 | 现在 |
 |------|------|------|
 | **一键起服务** | 手动 `pkill` + `nohup` + 分别打 5 个 HTTP 接口 | `bash scripts/cloud_up.sh`（复用已有进程，日志固定 `/tmp/comfyui.log`） |
-| **依赖幂等** | 每次重建容器都跑 pip 解析 | `install_online.sh` 内置 `check`：已对齐秒级返回；`cloud_up.sh` 自动先 check |
+| **依赖幂等** | 每次重建容器都跑 pip 解析 | `install_online.sh` 内置 `check`：按 pin 比对版本，已对齐秒级返回；`cloud_up.sh` 自动先 check |
 | **换源自动回退** | 阿里源断流靠 `--retries` 硬扛，整批失败要人改源 | 阿里 → 清华 → 中科大，前一个失败自动换；`PIP_INDEX` 可覆盖 |
 | **验证可复现** | 每次手打 urllib 探针，结论靠人读 | `scripts/verify_comfy.py`：RC=0 才算通过，输出证据（版本/设备/节点数/落盘字节数） |
-| **文档口径** | `check` 写在文档里但脚本没实现 | 脚本补齐 `check`；install_online / cloud_up / playbook / README / AGENTS 一致 |
+| **文档口径** | 离线/在线两套脚本、`check` 只查文件不查版本 | 2026-12-02 收敛为在线单一路径；`check` 按 pin 比对版本；install_online / cloud_up / playbook / README / AGENTS 一致 |
 | **过程存档** | 散在 6 份日记 + 3 份文档里 | 本文一页汇总（时间线 + 状态 + 流程 + 优化记录） |
 
 ---
@@ -168,12 +167,9 @@ bash scripts/cloud_up.sh          # 校验 → 缺则装 → 启动 → 自检�
 | `C500-Comfyui-Package/scripts/net_speedtest.py` | 容器内测速脚本（同口径可复跑） |
 | `docs/JUPYTER_API.md` | 页内 `window.OIC` REST/WS 用法 |
 | `C500-Comfyui-Package/AGENTS.md` | 依赖项目硬性规则 |
-| `docs/CLOUD_NET_BOOST.md` | **网速慢的整体方案**（六层组合 + 并发实测 + 决策树 + 坑位） |
-| `C500-Comfyui-Package/scripts/install_boost.sh` | **加速安装入口**：并发拉 wheel → 离线装 |
-| `C500-Comfyui-Package/scripts/fastdl.py` | 多源多连接下载器（分段续传 + 校验） |
+| `docs/CLOUD_NET_BOOST.md` | **在线安装与网速优化**（选源实测 + 幂等 check + 换源 + 决策树 + 坑位） |
 | `C500-Comfyui-Package/scripts/cloud_up.sh` | **一键：校验 → 安装 → 启动 → 自检** |
-| `C500-Comfyui-Package/scripts/install_online.sh` | 在线安装（`check`/换源回退） |
+| `C500-Comfyui-Package/scripts/install_online.sh` | **唯一安装入口**（`check`/换源回退） |
 | `C500-Comfyui-Package/scripts/verify_comfy.py` | 健康自检（RC=0 才算通过） |
-| `C500-Comfyui-Package/scripts/install_offline.sh` | 离线兜底 |
 | `C500-Comfyui-Package/plans/to-download.txt` | 版本钉死唯一权威（29 条） |
 | `memory/MEMORY.md` · `memory/YYYY-MM-DD.md` | 长期记忆 + 每日过程 |

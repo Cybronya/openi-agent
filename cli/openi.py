@@ -8,7 +8,6 @@
   web <子命令>     网页操作（pages/read/html/eval/shot/click/newtab）
   cloud <命令>     云端容器执行 shell
   cloud-read <文件> 从云端读文件
-  sync            本地 → 云端同步 wheel 并安装
   status          显示两项目状态摘要
 
 用法示例
@@ -16,8 +15,7 @@
   python cli/openi.py doctor
   python cli/openi.py web pages
   python cli/openi.py web read openi
-  python cli/openi.py cloud "cd /tmp/code && ls"
-  python cli/openi.py sync --dry-run
+  python cli/openi.py cloud "cd /tmp/code/C500-Comfyui-Package && bash scripts/install_online.sh check"
 """
 import json
 import os
@@ -290,21 +288,6 @@ def cmd_status(_args):
     return 0
 
 
-# ---------------------------------------------------------------- sync
-
-def cmd_sync(args):
-    """本地 → 云端同步 wheel 并安装。"""
-    sync_tool = os.path.join(TOOLS_CLOUD, 'sync_wheels.py')
-    if not os.path.exists(sync_tool):
-        print(c(f'同步工具尚未实现: {sync_tool}', YELLOW))
-        print('  → 见 TASKS.md 阶段 4')
-        return 1
-    py = sys.executable
-    ok, out, err = run([py, sync_tool] + args, timeout=1800)
-    print(out.strip() or err.strip())
-    return 0 if ok else 1
-
-
 # ---------------------------------------------------------------- main
 
 COMMANDS = {
@@ -312,7 +295,6 @@ COMMANDS = {
     'web': cmd_web,
     'cloud': cmd_cloud,
     'cloud-read': cmd_cloud_read,
-    'sync': cmd_sync,
     'status': cmd_status,
 }
 

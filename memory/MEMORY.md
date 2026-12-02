@@ -2,11 +2,12 @@
 
 ## ★★★ 主线闭环已跑通（2026-11-01 18:55）—— 接手先读这段
 
-**本地 wheel → git push → 平台建任务 → 平台自动 clone → 云端 install_offline.sh → 验证**，
-全链路一次跑通。
+**改 pin → git push → 平台建任务 → 平台自动 clone → 云端 install_online.sh → 验证**，
+全链路已跑通。
 
-> **2026-12-02 起安装默认改走在线**：`scripts/install_online.sh`（镜像源现场 pip，实测 2.0 MB/s）。
-> 离线链路（本机下载 → push 250MB → 云端解压）太长太麻烦，降为兜底；下面的离线描述仅作历史记录。
+> **2026-12-02 起只有在线安装**：`scripts/install_online.sh`（镜像源现场 pip，实测 238MB/116s）。
+> 用户明确要求去掉离线安装（太麻烦、不灵活），`packages/` 与离线脚本已删除；
+> 改依赖只需改 `plans/to-download.txt` 一行 pin。
 >
 > **★ 全过程一页存档：`docs/CLOUD_WORKFLOW.md`**（2026-11-01 → 12-02 时间线、云端当前状态、
 > 优化后的 6 步流程、优化记录、验证证据、8 条关键约束）。接手/回顾先读它，再按需钻细节。
@@ -14,12 +15,11 @@
 > 平台任务 `cybro202611012346831` 的实例 951877 已于 2026-12-02 04:06 STOPPED（运行 03:09），
 > 需要时点「再次调试」重启；`/tmp/code` 内容跨实例保留。
 
-- 8 个新 wheel 已装进云端 C500：`comfyui-frontend-package` **1.53.6 → 1.57.1**，
-  **28/28** 包与 `plans/to-download.txt` 逐一对齐；
+- 云端 C500 依赖按 pin 装齐：`comfyui-frontend-package` 1.59.15 等，
+  与 `plans/to-download.txt` 逐一对齐；
   torch `2.10.0+metax3.8.1.0` / numpy 1.26.4 / scipy 1.16.0 / pillow 11.2.1 **均未被破坏**。
-- **★ 推翻早前设计**：平台会把仓库连同 **616MB wheel 一起完整 clone**，
-  仓库落在 `/tmp/code/<repo-name>/` → **不需要任何自建上传通道**
-  （`sync_wheels.py` 的 base64 方案退休，仅留应急备份）。
+- **★ 结论**：平台 clone 的是轻量仓库（只含源码 + pin），依赖在容器内现场装，
+  **不需要任何自建上传通道**（仓库落在 `/tmp/code/<repo-name>/`）。
 - **★ 完整操作手册**：`docs/CLOUD_DEPLOY_PLAYBOOK.md`
   （9 节：全链路 / 槽位清理 / 创建表单真实路径 / debug_url / 内核通道 /
   安装验证 / **16 条坑位速查** / 命令速查 / 执行序列）。做部署类需求先读它。
@@ -165,29 +165,25 @@ python tools/cdp_daemon.py --client '{"cmd":"html","mode":"sel","selector":"tabl
 用户的真实项目，托管在云端 JupyterLab 目录 `/C500-Comfyui-Package/`，
 本地已存档三份核心文档到 `docs/cloud_project/`。
 
-**定位**：管理 Linux 云 GPU（MetaX C500）环境的依赖包下载、离线安装与追溯。
-主线任务：为云端 ComfyUI 离线补齐 pip 依赖。
+**定位**：管理 Linux 云 GPU（MetaX C500）环境的依赖版本、在线安装与追溯。
+主线任务：为云端 ComfyUI 补齐 / 升级 pip 依赖（镜像源现场装，不存 wheel）。
 
 **目录结构**：
 | 路径 | 内容 |
 |------|------|
-| `packages/comfyui/` | 28 个 manylinux wheel，616MB |
-| `packages/batch2/` | 29 wheel + 2 sdist，317MB |
-| `comfyui/` | ComfyUI 源码快照 v0.42.0（upstream commit 067f853，GitCode 浅克隆） |
-| `scripts/` | download_wheels.sh / install_offline.sh / resolve_missing.py |
-| `plans/` | 16 个文件，cloud-env.md 是环境事实唯一权威来源 |
+| `comfyui/` | ComfyUI 源码快照 v0.47.0（upstream commit 2d06125） |
+| `scripts/` | install_online.sh / cloud_up.sh / verify_comfy.py / net_speedtest.py |
+| `plans/` | 依赖 pin 清单、cloud-env.md（环境事实唯一权威）、探测报告 |
 | `logs/` | 操作日志，文件名带日期 |
 
 **硬性规则（AGENTS.md 原文，必须遵守）**：
 1. **严禁从 PyPI 下载/安装 torch、torchvision、numpy、scipy、pillow**
    —— 云端 torch 2.10.0+metax3.8.1.0 来自沐曦 MACA 适配仓库，
    混入任何 CUDA 版 torch 都会破坏 GPU 加速栈。云端已有 275 个包不得重复下载。
-2. **交叉下载参数**必须指定
-   `--platform manylinux2014_x86_64 --python-version 3.12 --implementation cp --abi cp312`；
-   download_wheels.sh 已内置 `--no-deps`。
+2. **安装只从镜像源现场装**（`-i` 必带），`--no-deps` 防连带升级；仓库不放 wheel。
 3. **版本钉死以 `plans/to-download.txt` 为准**；云端环境变化时先更新 cloud-env.md。
 4. **安装动作只通过 `scripts/` 下的脚本执行**，日志归档到 `logs/`。
-5. 新增依赖包时在 README.md 登记名称、版本、用途。
+5. 新增依赖时在 README.md 登记名称、版本、用途。
 
 **云端环境实测**（2026-11-01 00:40 由我执行代码验证）：
 ```
@@ -198,12 +194,13 @@ GPU     MetaX C500, cuda available = True
 ```
 
 **对外仓库**：https://openi.pcl.ac.cn/cybronya/C500-Comfyui-Package （公开）
-云端离线安装：
+云端在线安装（容器内 https 到 openi 会握手失败，必须用 http）：
 ```bash
-git clone https://openi.pcl.ac.cn/cybronya/C500-Comfyui-Package.git
+git clone http://openi.pcl.ac.cn/cybronya/C500-Comfyui-Package.git
 cd C500-Comfyui-Package
-pip install --no-index --find-links=packages/comfyui -r plans/to-download.txt
-pip install --no-index --find-links=packages/batch2 -r plans/install-reqs-batch2.txt
+bash scripts/install_online.sh          # core（阿里 → 清华 → 中科大 自动换源）
+bash scripts/install_online.sh all      # 再加批次2
+bash scripts/cloud_up.sh                # 校验 + 装 + 启动 + 自检
 ```
 
 ### ★ 云端容器操作通道（2026-11-01 打通）
@@ -238,25 +235,24 @@ ws://<host>/notebook_<hash>_task0/api/kernels/<kernel-id>/channels
 **★ 云端 clone 落点是 `/tmp/code/<repo-name>/`**，不是 `/tmp/code/` 本身
 （`code_path` 字段写的是 `/tmp/code`，极易踩坑）。
 
-### ★ 离线安装的 sdist 陷阱
-`--no-index` 环境下装 sdist（如 fairscale、antlr4-python3-runtime）会失败：
-pip 建隔离环境时要下载 setuptools → 离线拿不到。
-**必须加 `--no-build-isolation`**：
-```bash
-python -m pip install --no-index --find-links packages/batch2 --no-build-isolation --no-deps <包>
-```
+### ★ 在线安装的 4 个要点（替代原离线链路）
+1. **先 check 再装**：`install_online.sh check` 按 pin 比对版本，已对齐 1s 返回；
+   判断装没装**看版本**，不看文件。
+2. **恒带 `-i`**：容器 pip 配置坏（`install.trusted-host` 带字面引号），不带 `-i` 必失败。
+3. **整批换源**：阿里断流/缺包就换 清华 → 中科大；清华缺 `media-assets-02`，所以默认是阿里。
+4. **断了重跑**：已装包 `already satisfied` 秒过，只补缺的；`--timeout 60 --retries 5` 扛断流。
 另：`subprocess(shell=True)` 走 /bin/sh，**不支持 `<(...)` 进程替换** → 先落地临时清单文件。
 
 ### ★ 整合架构（2026-11-01 02:00 落地；11-01 晚完成物理合并）
 
-两个项目合成闭环：**操作网页 → 本地下载依赖 → 上传云端 → 云端离线安装 → 验证**
+两个项目合成闭环：**操作网页 → 改依赖 pin → 云端镜像源在线安装 → 验证**
 
 ```
 F:\openi\                        ← 唯一项目根
 ├── TASKS.md                     ← 断点续做唯一入口
 ├── cli/openi.py                 ← 统一 CLI（doctor/web/cloud/cloud-read/sync/status）
 ├── tools/web/                   ← 网页操作
-├── tools/cloud/                 ← 云端容器（cloud_shell / sync_wheels）
+├── tools/cloud/                 ← 云端容器（cloud_shell / actions）
 ├── C500-Comfyui-Package/        ← 数据面（2026-11-01 整体并入，嵌套独立 git）
 │   └── .git origin 指向 openi.pcl.ac.cn/cybronya/C500-Comfyui-Package（部署链路不变）
 └── docs/INTEGRATION.md          ← 整合设计

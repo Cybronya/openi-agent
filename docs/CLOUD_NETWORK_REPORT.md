@@ -137,7 +137,7 @@ git -C /tmp/ComfyUI.new archive HEAD | tar -x -C /tmp/code/C500-Comfyui-Package/
 
 ### 同步后的依赖缺口（与 0.47.0 `requirements.txt` 逐条比对）
 
-| 包 | 0.47.0 要求 | 云端实装 | 仓库 `packages/` |
+| 包 | 0.47.0 要求 | 云端实装 | 当时仓库 pin |
 |----|------------|---------|---------------|
 | comfyui-frontend-package | 1.59.15 | 1.53.6 | 1.57.1 |
 | comfyui-workflow-templates | 0.11.123 | 0.11.70 | 0.11.96 |
@@ -146,8 +146,8 @@ git -C /tmp/ComfyUI.new archive HEAD | tar -x -C /tmp/code/C500-Comfyui-Package/
 | comfy-kitchen | 0.2.42 | 0.2.35 | 0.2.40 |
 
 `comfy-kitchen` 缺 9 个新符号（`window_attention`、`int8_decode`、`gated_delta_*`、
-`flash_attention_decode_gqa` 等），0.47.0 源码已直接引用 → 需补 wheel（仓库规矩：
-版本钉在 `plans/to-download.txt`，安装只走 `scripts/install_offline.sh`，不原地 pip 装）。
+`flash_attention_decode_gqa` 等），0.47.0 源码已直接引用 → 需补依赖（仓库规矩：
+版本钉在 `plans/to-download.txt`，安装只走 `scripts/install_online.sh`，不原地手工 pip 装）。
 
 ## 6. 对项目的直接影响
 
@@ -157,7 +157,7 @@ git -C /tmp/ComfyUI.new archive HEAD | tar -x -C /tmp/code/C500-Comfyui-Package/
 4. 大文件（wheel 仓库、模型权重、Release）继续走 OpenI 仓库 / 数据集 / ModelScope，
    网络镜像不解决大件。
 
-## 7. 阿里源 vs 离线 wheel：安装耗时实测（2026-12-02，容器 951877）
+## 7. 阿里源在线安装耗时实测（2026-12-02，容器 951877）
 
 场景：ComfyUI 0.47.0 的 8 个专属依赖（frontend、templates 系列、embedded-docs、kitchen，
 共 238MB），镜像站走 `https://mirrors.aliyun.com/pypi/simple/`。
@@ -174,10 +174,6 @@ git -C /tmp/ComfyUI.new archive HEAD | tar -x -C /tmp/code/C500-Comfyui-Package/
   pip 会自动续传，脚本加 `--timeout 60 --retries 5` 即可。
 - **`pip install --dry-run --ignore-installed` 不能用来估体量**：阿里源无 PEP 658 元数据，
   dry-run 会整包下载（实测把 ~2GB 的 torch 也拉起来，只能强杀）。
-- 与离线对比：离线只需容器内解压 `packages/` 的 9 个 wheel（不占带宽），
-  在线版省掉“把 wheel 推进仓库”的 250MB push；两者装的是同一份 pin 清单。
-
-**结论（2026-12-02 定型）**：默认改走**在线安装**（`scripts/install_online.sh`），离线 wheel 降为兜底。
-理由：离线链路长（本机交叉下载 → push 250MB → 云端 clone → 解压装），每步都可能卡住且难排查；
-而在线 2 分钟就能装完，平台近期链路已明显好转。保留离线的场景只有两个：云端网络不可用、
-或需要完全复现某次安装。
+**结论（2026-12-02 定型）**：**只走在线安装**（`scripts/install_online.sh`）。
+理由：离线链路（本机交叉下载 → push 250MB → 云端 clone → 解压装）每步都可能卡住且难排查；
+在线 2 分钟就能装完，改依赖只改一行 pin。离线 wheel 仓库与相关脚本已于同日从项目删除。

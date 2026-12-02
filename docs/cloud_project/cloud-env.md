@@ -20,8 +20,8 @@
 2. **依赖 torch 的包**（torchsde / kornia / spandrel）：
    - torchsde、kornia 纯 Python + numpy 实现，不直接依赖 torch 二进制 → 可下载
    - spandrel 声明依赖 torch → `--no-deps` 单包下载，包本体是纯 Python
-3. 下载时必须指定 `--platform manylinux2014_x86_64 --python-version 3.12
-   --implementation cp --abi cp312`，与本机 Windows/Python3.12 环境隔离。
+3. 依赖在**云端容器内**用镜像源现场装（`scripts/install_online.sh`，`-i` 必带，`--no-deps`），
+   不在本机下载后再传；版本由 `plans/to-download.txt` 的 pin 决定。
 4. 已装列表来自云端 `pip freeze` 解析，版本钉死以清单为准。
 
 ## 已满足依赖（18 个，云端已有，禁止重复下载安装）
@@ -38,7 +38,8 @@ blake3, kornia, spandrel, pydantic-settings, PyOpenGL, comfy-angle
 
 > 注意：上表只是「直接缺失」，其中 alembic / av / comfy-kitchen / blake3 /
 > pydantic-settings 等自身还有传递依赖（如 Mako、sqlalchemy 已有但 mako 没有），
-> 需要用 resolve_missing.py 算出完整闭包后统一下载，否则云端离线安装仍会缺包。
+> 安装时用 `--no-deps` 不解析传递依赖，所以缺的传递依赖要显式写进 pin 清单，
+> 否则启动时会报 `ModuleNotFoundError`。
 
 ## 版本钉定决策（依据云端已装版本）
 
@@ -54,10 +55,10 @@ blake3, kornia, spandrel, pydantic-settings, PyOpenGL, comfy-angle
 - 云端完整环境见 `plans/cloud-full-freeze.txt`（275 个包，含大量 MetaX 特供轮子：apex/flash_attn/sglang/triton 等，均不可动）
 - 最终清单: `plans/to-download.txt`（**28 个包** = 16 直接缺失 + 12 传递依赖），与云端已有版本零冲突
 - 相比初版 32 包剔除 4 个（云端已有且版本满足约束）: typing-extensions 4.16.0、typing-inspection 0.4.2、MarkupSafe 3.0.2、packaging 26.2（镜像最新 26.3 不必要，遵循最小侵入不升级）
-- 安装包已下载到: `packages/comfyui/`（616MB，大头是 workflow-templates-media-* 系列约 520MB，内含工作流模板媒体资源）
-- 全部为 Linux x86_64 wheel，无 sdist、无 aarch64 误包；kornia 取稳定版 0.8.3、PyOpenGL 取稳定版 3.1.10
-- 云端安装: 上传本仓库整个目录（或直接 git clone 远程仓库）后执行 `bash scripts/install_offline.sh`（--no-index 离线安装，自动校验文件齐全）
-- 注意: packages/comfyui/ 内严禁混入 torch/torchvision/numpy/scipy/pillow 等云端已有包（曾有 pip 自动解析拉入，已删除；download_wheels.sh 已加 --no-deps 防复发）
+- 大头是 workflow-templates-media-* 系列（约 520MB，内含工作流模板媒体资源）
+- kornia 取稳定版 0.8.3、PyOpenGL 取稳定版 3.1.10
+- 云端安装: clone 本仓库后执行 `bash scripts/install_online.sh`（镜像源现场装，自动校验/对齐版本）
+- 注意: pin 清单里严禁出现 torch/torchvision/numpy/scipy/pillow 等云端已有包（安装一律 `--no-deps`）
 
 ## OpenI 镜像仓库（云 GPU 获取入口）
 
@@ -65,12 +66,12 @@ blake3, kornia, spandrel, pydantic-settings, PyOpenGL, comfy-angle
 - 2026-10-02 曾推送 4 个提交: 文档/脚本/清单 + 3 批 wheel，共 28 个 wheel（616MB），API 校验 28/28 包名版本一致
 - 云端获取与安装（仓库根即项目根，不再有 linux-deps/ 前缀）:
   ```bash
-  git clone https://openi.pcl.ac.cn/cybronya/C500-Comfyui-Package.git
+  git clone http://openi.pcl.ac.cn/cybronya/C500-Comfyui-Package.git
   cd C500-Comfyui-Package
-  pip install --no-index --find-links=packages/comfyui -r plans/to-download.txt
-  pip install --no-index --find-links=packages/batch2 -r plans/install-reqs-batch2.txt
+  bash scripts/install_online.sh          # core（读 plans/to-download.txt）
+  bash scripts/install_online.sh all      # 再加批次2
   ```
-- 注意: .gitattributes 已保证 .sh 为 LF 行尾；install_offline.sh 建议显式传两个参数，避免相对路径歧义
+- 注意: .gitattributes 已保证 .sh 为 LF 行尾；容器内必须用 http 协议（https 会 gnutls 握手失败）
 
 ## 第二批（2026-10-01）：视觉/评测栈 31 包
 
@@ -102,14 +103,14 @@ cv2 模块缺失时重装一次 opencv-contrib-python 即可（见 install-reqs-
 - 清单: `plans/to-download-batch2.txt`（**32 包** = 13 根包 + 19 传递依赖，与云端零冲突）
 - 其中 30 个 wheel + 2 个纯 Python sdist（fairscale 0.4.13、antlr4-python3-runtime 4.9.3，
   PyPI 上从未发 wheel，云端直接从 sdist 构建即可，sha256 已校验）
-- 安装包在 `packages/batch2/`（317MB，大头 pycocoevalcap 104MB、opencv-contrib 69MB、opencv 63MB）
-- 全部为 Linux x86_64 wheel / 纯 py3 包，无 aarch64 误包
+- 大头 pycocoevalcap 104MB、opencv-contrib 69MB、opencv 63MB（均从镜像源现场安装，不入仓库）
 
 ### 云端安装
 
 ```bash
-# wheels + 2 个 sdist（sdist 云端构建需 setuptools，云端已有）
-pip install --no-index --find-links=packages/batch2 -r plans/install-reqs-batch2.txt
+# 从镜像源在线装（含 2 个 sdist，云端有 setuptools/wheel 可直接构建）
+bash scripts/install_online.sh all
 # 若 cv2 缺 contrib 模块:
-pip install --no-index --find-links=packages/batch2 --force-reinstall --no-deps opencv-contrib-python==4.11.0.86
+python -m pip install --no-deps --timeout 60 --retries 5 \
+  -i https://mirrors.aliyun.com/pypi/simple/ --force-reinstall opencv-contrib-python==4.11.0.86
 ```

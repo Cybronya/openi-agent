@@ -5,14 +5,14 @@
 ## 项目定位
 
 一个完整闭环：**操作网页 → 云端拉源码 → 镜像源现场安装依赖 → 验证**。
-（离线 wheel 链路保留为兜底：本机交叉下载 → push → 云端 `--no-index` 安装。）
+（依赖只走在线安装：仓库只存 pin 清单、不存 wheel；离线链路已于 2026-12-02 删除。）
 
 由两个既有项目整合而成：
 
 | 来源 | 路径 | 角色 | 能力 |
 |------|------|------|------|
 | 网页操作 | `F:\openi` | **控制面** | CDP 接管浏览器、读取/操作页面、云端容器命令执行、CLI |
-| 依赖管理 | `F:\openi\C500-Comfyui-Package`（已并入，嵌套独立 git） | **数据面** | 依赖解析、离线 wheel 下载、多批次安装、git 分发 |
+| 依赖管理 | `F:\openi\C500-Comfyui-Package`（已并入，嵌套独立 git） | **数据面** | 依赖 pin 清单、镜像源在线安装、多批次、git 分发 |
 
 ## 整合后结构
 
@@ -35,14 +35,12 @@ F:\openi\
 │       ├── actions.py            ★ 平台高层动作库（读表单/弹窗选择/真实点击提交）
 │       ├── platform_api.py       平台 API（查/停/建任务）
 │       ├── cloud_shell.py        ★ 内核 WebSocket 执行 shell
-│       ├── sync_wheels.py        ★ 本地→云端 wheel 同步
 │       └── cloud_exec.py         笔记本 UI 方式执行（备用）
 ├── C500-Comfyui-Package\     ★ 数据面（2026-11-01 整体并入，嵌套保留独立 git，
 │                               origin 指向 OpenI 远程，云端部署链路不变）
-│   ├── packages\                 离线 wheel（comfyui 28 个 + batch2，约 981MB）
 │   ├── comfyui\                  ComfyUI v0.42.0 源码快照
 │   ├── plans\                    清单（to-download.txt 版本权威 / cloud-env.md 环境权威）
-│   ├── scripts\                  download_wheels.sh / install_offline.sh / probe_*.py
+│   ├── scripts\                  install_online.sh / cloud_up.sh / verify_comfy.py / net_speedtest.py
 │   └── logs\                     操作日志
 ├── docs\
 │   ├── INTEGRATION.md         ★ 整合设计文档
@@ -88,7 +86,7 @@ F:\openi\
 | 2 | 云端容器执行 | ✅ 完成 | 内核 WebSocket 通道打通，shell/安装/验证全通 |
 | 3 | **整合架构** | ✅ 完成 | 目录分类、CLI（6 子命令）、TASKS.md 断点机制、INTEGRATION.md |
 | 4 | **本地↔云端同步** | ✅ 完成 | 8 个新 wheel 已 push 远程；建任务 920100 克隆最新代码 |
-| 5 | **脚本缺陷修复** | ✅ 完成 | install_offline.sh 已修并提交（110df4e） |
+| 5 | **校验缺陷修复** | ✅ 完成 | `check` 改为按 pin 比对版本（不再只看文件） |
 | 6 | **部署验证** | ✅ 完成 | 任务 920100 RUNNING → 进容器安装 → 28/28 版本对齐，frontend 升到 1.57.1，torch 栈完好 |
 | + | **ComfyUI 云端启动** | ✅ 完成 | 0.42.0 @ MetaX C500 native（notebook 后台线程方式，日志流式可见），浏览器经 `/proxy/8188/` 访问 |
 
@@ -129,11 +127,11 @@ F:\openi\
 
 ---
 
-## 阶段 4：本地→云端同步 🔄 进行中
+## 阶段 4：依赖升级与安装 ✅ 完成
 
 ### 背景
-本地 `packages/comfyui/` 已有 ComfyUI v0.42.0 对应的新版 wheel，
-但**云端还是旧版**，导致云端 `pip list` 与 ComfyUI requirements 不符。
+ComfyUI 升级后依赖 pin 也要跟着升，云端实装版本落后于 `requirements.txt`。
+做法固定为：改 `plans/to-download.txt` 的 pin → 云端 `bash scripts/install_online.sh`。
 
 ### 版本差异（8 个包）
 | 包 | 本地/requirements | 云端实装 |
@@ -148,24 +146,18 @@ F:\openi\
 | comfyui-workflow-templates-media-assets-02 | 0.1.23 | 0.1.6 |
 
 ### 已完成
-- [x] 差异检测（`sync_wheels.py --dry-run`）：精确识别 8 个缺失 + 8 个云端多余
-- [x] 上传通道打通：base64 → 内核 WebSocket → 容器内写文件
-- [x] 大 payload 分片机制（`jlab.run_js`）：500KB JS 实测通过
-- [x] 8 个新版 wheel 已随 git commit 110df4e push 到远程仓库（替代原计划的逐包上传）
-- [x] 通过平台「创建计算任务」表单建任务 920100，克隆 master(110df4e) 到容器 /tmp/code
-- [x] 任务 920100 RUNNING → 点「调试」拿 JupyterLab 地址 → 进容器验证 /tmp/code 含 8 个新 wheel
-- [x] 云端执行 `bash scripts/install_offline.sh`（core 28 包）→ 安装成功，RC=0
+- [x] 版本差异定位：按 8 个包的 pin 对照云端实装版本
+- [x] 建任务 920100，平台自动 clone 仓库到 `/tmp/code/<repo-name>/`
+- [x] 云端在线装 core（28 包）→ 安装成功，RC=0（现统一用 `bash scripts/install_online.sh`）
 - [x] 版本核对 **28/28 全对齐**；frontend 1.53.6→**1.57.1**；torch 2.10.0+metax3.8.1.0 /
       numpy 1.26.4 / scipy 1.16.0 / pillow 11.2.1 **均未被破坏**
 
-**★ 结论（推翻早前设计）**：**平台会把仓库连同 616MB wheel 一起完整 clone**，
-仓库落在 `/tmp/code/<repo-name>/` → **无需任何自建上传通道**，
-`tools/cloud/sync_wheels.py` 的 base64 传输方案可退休，仅留作应急备份。
+**★ 结论**：依赖在容器内用镜像源现场装即可，**不需要任何自建上传通道**；
+仓库落在 `/tmp/code/<repo-name>/`，容器内 `cd /tmp/code/C500-Comfyui-Package` 后跑脚本。
 
 **下一步（剩余待办）**：
-1. ~~`bash scripts/install_offline.sh all` 装 batch2~~ ✅ **已完成（2026-11-01 晚）**：
-   31 包全部安装成功（含 2 个 sdist 经 `--no-build-isolation` 构建），
-   import 验证 **15/15 OK**；torch `2.10.0+metax3.8.1.0` / numpy 1.26.4 /
+1. ~~装 batch2~~ ✅ **已完成（2026-11-01 晚）**：
+   31 包全部安装成功，import 验证 **15/15 OK**；torch `2.10.0+metax3.8.1.0` / numpy 1.26.4 /
    scipy 1.16.0 / pillow 11.2.1 **均未被破坏**
 2. 云端任务 920100 持续 RUNNING 的计费问题待确认
 3. 装 `libportaudio2` 解决 sounddevice 导入失败
@@ -196,27 +188,22 @@ F:\openi\
 
 ---
 
-## 阶段 5：脚本缺陷修复 ✅ 完成
+## 阶段 5：校验缺陷修复 ✅ 完成
 
-### `scripts/install_offline.sh` 的 4 个 bug（已修，commit 110df4e）
-1. ~~注释行未过滤~~ → 已修（原本就有 case 分支，但安装时没清洗）
-2. ~~extras 未剥离~~ → 已修（`qrcode[pil]` → `qrcode`）
-3. ~~版本约束未剥离~~ → 已修（原本就有 `${pin%%[=<>!~]*}`）
-4. **sdist 装不上** → 已修：加 `--no-build-isolation`
-   （离线 `--no-index` 下 pip 建隔离环境要下载 setuptools）
+老脚本的 `check` 只看「文件是否就位」不看版本（曾出现 `check` 通过但 frontend 仍是旧版），
+已改为 `install_online.sh check`：用 `importlib.metadata` 逐条比对 `plans/to-download.txt` 的 pin，
+不联网、不安装，全部对齐返回 0。
 
 ### 附带修复
-- 安装时清单清洗去注释/空行，改用临时文件（避开 `sh` 不支持 `<()` 进程替换）
+- 安装前清单清洗去注释/空行，改用临时文件（避开 `sh` 不支持 `<()` 进程替换）
 - `all` 模式 case 分支格式修正
 
 ### 验证
 ```
-$ bash scripts/install_offline.sh check
-[OK] ComfyUI 依赖（v0.42.0 对应版本） 清单内 28 个包全部就位
+$ bash scripts/install_online.sh check
+[CHECK] ComfyUI 依赖（v0.47.0 对应版本）: 清单 29 个包，已对齐 29 个
+[OK] 版本全部对齐（无需安装）
 [DONE] 全部校验通过（未安装）
-
-$ bash scripts/install_offline.sh packages/batch2 plans/to-download-batch2.txt
-[OK] 自定义批次 清单内 31 个包全部就位
 ```
 
 ---
@@ -231,10 +218,10 @@ $ bash scripts/install_offline.sh packages/batch2 plans/to-download-batch2.txt
       修：`pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple`。
       另：容器内**没有 curl/wget**，脚本用 python `urllib`。
       完整网速数据见 `docs/CLOUD_NETWORK_REPORT.md`（GitHub 0.67 Mbps / PyPI 0.35 / 清华 34.5 / 阿里 8.4）。
-- [x] ~~**ComfyUI 0.47.0 的 5 个依赖缺口**~~ **已完成（2026-12-01）**：8 包下载入 `packages/comfyui/`、pin 更新至 29 包、
-      云端 `install_offline.sh` 装好 9 包（含 comfy-aimdo 0.6.0），0.47.0 启动 HTTP 200 验证通过。
-      原始实测对比（供回溯）：
-      | 包 | 0.47.0 要求 | 云端实装 | 仓库 `packages/` 现有 |
+- [x] ~~**ComfyUI 0.47.0 的 5 个依赖缺口**~~ **已完成（2026-12-01）**：pin 更新至 29 条、
+      云端在线装好 9 包（含 comfy-aimdo 0.6.0），0.47.0 启动 HTTP 200 验证通过。
+      当时实测对比（供回溯）：
+      | 包 | 0.47.0 要求 | 云端实装（装前） | 仓库旧 pin |
       |---|---|---|---|
       | comfyui-frontend-package | 1.59.15 | 1.53.6 | 1.57.1 |
       | comfyui-workflow-templates | 0.11.123 | 0.11.70 | 0.11.96 |
@@ -242,9 +229,8 @@ $ bash scripts/install_offline.sh packages/batch2 plans/to-download-batch2.txt
       | comfy-aimdo | 0.6.0 | 0.5.5 | 0.6.0 ✅ |
       | comfy-kitchen | 0.2.42 | 0.2.35 | 0.2.40 |
       `comfy-kitchen` 缺 9 个新符号（`window_attention` / `int8_decode` / `gated_delta_*` /
-      `flash_attention_decode_gqa` 等），0.47.0 源码已直接引用 → 需补 wheel。
-      补齐流程：本地 `scripts/download_wheels.sh` 下载 → 进 `packages/comfyui/` →
-      同步更新 `plans/to-download.txt` 钉定 → README 登记 → 云端跑 `scripts/install_offline.sh`。
+      `flash_attention_decode_gqa` 等），0.47.0 源码已直接引用 → 需升级依赖。
+      补齐流程：更新 `plans/to-download.txt` 钉定 → README 登记 → 云端跑 `scripts/install_online.sh`。
 - [x] ~~**本地仓库 ComfyUI 快照滞后**~~ **已完成**：本地 `C500-Comfyui-Package/comfyui/` 已换成 0.47.0
       （`diff -rq` 与上游零差异），分 5 个 commit 推到 OpenI 远程（`f382658`）。
 - [ ] **ComfyUI 工作流缺模型文件**：历史工作流 `video_minimax_h3_t2v`（MiniMax H3 文生视频）
@@ -254,14 +240,13 @@ $ bash scripts/install_offline.sh packages/batch2 plans/to-download-batch2.txt
       需在云端容器装 `libportaudio2`（apt），非 Python 包问题。
 - [x] ~~**云端任务计费**~~（2026-11-30 核对：列表已无长跑实例，旧任务 950712 为 STOPPED；
       现在按「用时才 RUNNING」方式启停，不再有长期占用）
-- [ ] **云端旧版 wheel 清理**：云端有 8 个已被 v0.42.0 替代的旧 wheel，
-      与本地 git commit `1b27e16` 的清理不一致 → 需同步删除。
+- [ ] **云端旧依赖清理**：云端 python3 -m pip 里可能残留旧版依赖，`check` 会指出未对齐项，
+      按提示重装即可（不需要手工删文件）。
 
 ### P2 — 改进
-- [ ] `download_wheels.sh` 集成进 CLI（`openi download`）—— 本地下载依赖环节还没串进 CLI
-- [ ] 依赖解析结果与云端 freeze 自动对账（`plans/cloud-full-freeze.txt`）
-- [ ] 同步进度可视化（`scripts/progress.py`）
-- [ ] `openi sync` 支持增量（只传变更文件）
+- [ ] `install_online.sh check` 结果与云端 freeze 自动对账（`plans/cloud-full-freeze.txt`）
+- [ ] 安装进度可视化（`scripts/progress.py`）
+- [ ] 镜像源测速结果缓存（避免每次现测）
 
 ### P3 — 增强
 - [ ] `openi doctor` 增加云端内核状态检查

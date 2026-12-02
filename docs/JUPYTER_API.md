@@ -46,7 +46,7 @@ OIC.start(OIC.sh(['pwd', 'ls -1 | head', 'pip list | wc -l']))
 OIC.wait('<key>', 6000)
 
 // 长任务：后台跑，日志落盘
-OIC.start(OIC.bg('bash scripts/install_offline.sh', '/tmp/install.log'))
+OIC.start(OIC.bg('bash scripts/install_online.sh', '/tmp/install.log'))
 OIC.read('/tmp/install.log')        // 只是读文件，秒回
 
 // 文件/目录
@@ -81,9 +81,10 @@ OIC.ls('plans'); OIC.read('plans/cloud-env.md'); OIC.write('logs/x.txt', 'hi')
    - 所以 shell 命令要显式 `cd /tmp/code/C500-Comfyui-Package`，
      而 `OIC.write('logs/x')` 会落到 `/tmp/code/logs`（不存在→500）
 4. **kernel 复用**：`GET /api/kernels` 有就复用第一个，别每次 POST；空闲 kernel 会一直占着不放。
-5. **`scripts/install_offline.sh check` 只校验「文件齐全」，不校验版本**。
-   实测：`check` 输出「28 个包全部就位」，但 `comfyui_frontend_package` 仍是 **1.53.6**（应为 1.57.1）
-   → **判断是否装过要用 `pip show` 对比版本，不能只看 check**。
+5. **判断依赖是否装好要看版本，不是看文件**。`scripts/install_online.sh check`
+   用 `importlib.metadata` 逐条比对 `plans/to-download.txt` 的 pin，已对齐时 1s 返回 0；
+   手工核对就用 `pip show <包>` 对 pin。旧离线脚本那种「文件就位即通过」的检查已废弃（曾出现
+   `check` 通过但 `comfyui_frontend_package` 仍是 1.53.6 的情况）。
 6. **别用 `import torch` 做探测**：MetaX 上初始化很慢，用 `pip show torch` 拿版本即可。
 7. 一个评估里塞多个端点 + 读多个路径时，本地安全策略可能整条拦掉（"refused this step"）。
    **拆成单端点请求就正常。**

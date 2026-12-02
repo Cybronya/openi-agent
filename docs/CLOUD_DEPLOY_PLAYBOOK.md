@@ -1,35 +1,36 @@
-# 云端离线依赖部署 Playbook
+# 云端依赖部署 Playbook（在线安装）
 
-> **场景**：把本地 `C500-Comfyui-Package` 仓库（含离线 wheel）部署到启智平台
-> `openi.pcl.ac.cn` 的 C500 容器里，升级 ComfyUI 依赖到 v0.42.0 对应版本。
+> **场景**：把 `C500-Comfyui-Package` 仓库（依赖 pin + 源码快照，不含 wheel）部署到启智平台
+> `openi.pcl.ac.cn` 的 C500 容器里，在容器内用镜像源现场装依赖。
 >
-> **最后验证**：2026-11-01 18:55 全流程跑通，28/28 包版本对齐，torch 栈未受损。
+> **最后验证**：2026-12-02 全流程跑通（在线装 8 包 / 238MB / 116s），torch 栈未受损。
 
 ---
 
 ## 0. 全链路一览
 
 ```
-本地 packages/ 下的 wheel 变更
+本地修改 `plans/to-download.txt` 的 pin（或 comfyui/ 源码）
         │  git add + commit + push（唯一必需的一次提交）
         ▼
 远程仓库 cybronya/C500-Comfyui-Package（master）
         │  平台创建调试任务，选仓库 + 分支
-        │  → 平台自动 clone 整个仓库到 /tmp/code/<repo-name>/
+        │  → 平台自动 clone 仓库到 /tmp/code/<repo-name>/（轻量，不含 wheel）
         ▼
-云端容器 /tmp/code/C500-Comfyui-Package/packages/**
-        │  bash scripts/install_offline.sh
-        │  （--no-index --find-links --no-deps --no-build-isolation）
+云端容器 /tmp/code/C500-Comfyui-Package
+        │  bash scripts/install_online.sh
+        │  （pip -i 镜像源 --no-deps，阿里 → 清华 → 中科大）
         ▼
 云端 site-packages 升级到钉死版本 → 版本核对 → 完成
 ```
 
 ### ★ 最重要的一条结论
 
-**平台会把仓库连同 616 MB 的 wheel 一起完整 clone 下来。**
+**仓库只放源码 + 依赖 pin，依赖在容器里用镜像源现场装。**
 
-不需要任何「本地上传到云端」的自建通道（早期设想的 base64 + 内核 WebSocket 传文件
-方案可以退休）。只要 wheel 已被 git 跟踪且 push 到远程，平台任务起来就自带。
+不需要任何「本地上传到云端」的自建通道，也不再把 wheel 推进仓库：
+平台 clone 下来的是轻量仓库，容器内一条 `bash scripts/install_online.sh` 就把 pin 装上
+（实测 8 包 238MB / 116s）；容器文件系统跨实例保留，装过的包不用重装。
 
 > 顺带澄清两个曾经误判的点：
 > - `code_size_limit: 50` 是 **容器内项目存储配额 50 GiB**，不是「代码 50 MB 上限」；
@@ -54,8 +55,7 @@ git log -1 --oneline      # 记下 commit id，平台会按它 clone
 约束（来自仓库 `AGENTS.md`，必须遵守）：
 1. **严禁**从 PyPI 下载/安装 `torch`、`torchvision`、`numpy`、`scipy`、`pillow`
    —— 云端 torch 来自沐曦 MACA 适配仓库，混入 CUDA 版会破坏 GPU 加速栈。
-2. 交叉下载必须指定
-   `--platform manylinux2014_x86_64 --python-version 3.12 --implementation cp --abi cp312`。
+2. 安装只从镜像源现场装（`-i` 必带）；依赖包不进仓库，只用 `plans/` 里的 pin 描述。
 3. 版本钉死以 `plans/to-download.txt` 为准；云端环境变化先更新 `plans/cloud-env.md`。
 4. 安装动作**只**通过 `scripts/` 下的脚本执行，日志归档到 `logs/`。
 
@@ -208,27 +208,22 @@ PIP_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple bash scripts/install_online.s
 
 实测（2026-12-02，容器 951877）：8 包 238MB / 116s ≈ 2.0 MB/s，RC=0；已满足时 1s 返回。
 
-**离线兜底**（云端网络不可用，或要完全复现时）：
+**网络低谷时换源**（阿里每秒 0.2 MB/s 而清华 1.44 MB/s；清华缺 `media-assets-02`，整批会失败）：
 
 ```bash
-bash scripts/install_offline.sh          # core：packages/comfyui（29 wheel）
-bash scripts/install_offline.sh check    # 只校验齐全性，不安装
-bash scripts/install_offline.sh all      # core + batch2（含 sdist，耗时更长）
+PIP_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple bash scripts/install_online.sh
 ```
 
 脚本内部等价于：
 
 ```bash
-python -m pip install --no-index \
-  --find-links packages/comfyui \
-  --no-deps \
-  --no-build-isolation \
+python -m pip install --no-deps --timeout 60 --retries 5 \
+  -i https://mirrors.aliyun.com/pypi/simple/ \
   -r plans/to-download.txt
 ```
 
-- `--no-deps`：不让 pip 去解析依赖（否则离线环境会失败）。
-- `--no-build-isolation`：sdist（fairscale、antlr4-python3-runtime）构建时
-  隔离环境要联网下 setuptools，离线必失败。
+- `--no-deps`：不让 pip 去解析依赖，云端已有的包（含 MetaX torch 栈）绝不被连带升级。
+- 中途断了直接重跑同一条命令：已装的包瞬间 `already satisfied`，只补缺的。
 
 ### 本次实际升级的 8 个包
 
@@ -270,7 +265,7 @@ pip list --format=freeze | grep -iE "^(comfyui|comfy|torch|numpy|scipy|pillow|..
 | 10 | `cloud_shell` 报 `NO_KERNEL` | lab 没自动起内核 | POST `/api/kernels` + `X-XSRFToken` |
 | 11 | POST `/api/kernels` → 403 | 缺 XSRF 头 | 带 `X-XSRFToken`（取 `_xsrf` cookie） |
 | 12 | `cloud_shell` 返回 `eval 返回 None` | `JS_TEMPLATE` 里 `wsUrl` 重复声明导致语法错 | 已修（`tools/cloud/cloud_shell.py`） |
-| 13 | 云端 `ls packages/comfyui` 为空 | 实际仓库在 `/tmp/code/<repo-name>/` | `cd /tmp/code/C500-Comfyui-Package` |
+| 13 | 云端 `ls scripts` 为空 | 实际仓库在 `/tmp/code/<repo-name>/` | `cd /tmp/code/C500-Comfyui-Package` |
 | 14 | 验证脚本卡死 | `torch.cuda.get_device_name(0)` 会初始化 CUDA context，很慢 | 只用 `torch.cuda.is_available()` |
 | 15 | 多行脚本里 heredoc 行为异常 | `subprocess(shell=True)` 走 `/bin/sh`（dash） | 改用 `cloud_shell.run_python`（base64 传码） |
 | 16 | 云端 shell 不支持 `<(...)` 进程替换 | `/bin/sh` 而非 bash | 先落地临时清单文件 |
@@ -305,9 +300,10 @@ python tools/cloud/cloud_shell.py --file script.sh 300
 ### 云端（数据面 `F:\openi\C500-Comfyui-Package`）
 
 ```bash
-scripts/download_wheels.sh      # 交叉下载 wheel 到 packages/
-scripts/install_offline.sh      # 离线安装
-scripts/resolve_missing.py      # 依赖缺口解析
+scripts/install_online.sh      # 在线安装（core / all / check）
+scripts/cloud_up.sh            # 一键：校验 → 装 → 启动 → 自检
+scripts/verify_comfy.py        # 健康自检
+scripts/net_speedtest.py       # 测速（DNS/TCP + HTTP 吞吐 + pip 单包）
 plans/to-download.txt           # 版本钉死唯一权威
 plans/cloud-env.md              # 云端环境事实唯一权威
 ```
@@ -338,13 +334,13 @@ python tools/web/jlab.py tools/cloud/js_create_kernel2.js
 # 7) 验证 clone 结果
 python tools/cloud/cloud_shell.py --file /f/openi/tools/cloud/verify_cloud.sh 300
 
-# 8) 离线安装
-python tools/cloud/cloud_shell.py --file /f/openi/tools/cloud/install_core.sh 600
+# 8) 在线安装（镜像源现场装）
+python tools/cloud/cloud_shell.py "cd /tmp/code/C500-Comfyui-Package && bash scripts/install_online.sh" 900
 
 # 9) 验证
 python tools/cloud/cloud_shell.py --file /f/openi/tools/cloud/verify_cloud.sh 300
 ```
 
 > 现成的云端脚本（本地已归档）：
-> `tools/cloud/verify_cloud.sh`（版本核对）、
-> `tools/cloud/install_core.sh`（装 core 批次）。
+> `tools/cloud/verify_cloud.sh`（版本核对）。
+> 装依赖不再需要单独脚本 —— 直接 `bash scripts/install_online.sh`。
